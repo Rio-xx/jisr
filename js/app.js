@@ -5,7 +5,148 @@
   const STATUSES = ["جديد", "تم الاستلام", "قيد الإصلاح", "بانتظار قطع غيار", "تم الإصلاح"];
   const DEPARTMENTS = ["الطوارئ", "العناية المركزة", "العمليات", "الأشعة", "المختبر", "غسيل الكلى", "عيادة الباطنية", "عيادة الأطفال", "عيادة الأسنان", "عيادة العيون"];
   const PRIORITY_ORDER = { critical: 0, medium: 1, low: 2 };
-  const PRIORITY_LABELS = { critical: "حرج", medium: "متوسط", low: "منخفض" };
+  const LANG_KEY = "jisr.lang";
+  const STATUS_EN = { "جديد": "New", "تم الاستلام": "Received", "قيد الإصلاح": "In repair", "بانتظار قطع غيار": "Awaiting parts", "تم الإصلاح": "Repaired" };
+  const DEPARTMENT_EN = { "الطوارئ": "Emergency", "العناية المركزة": "Intensive Care", "العمليات": "Operating Rooms", "الأشعة": "Radiology", "المختبر": "Laboratory", "غسيل الكلى": "Dialysis", "عيادة الباطنية": "Internal Medicine Clinic", "عيادة الأطفال": "Pediatrics Clinic", "عيادة الأسنان": "Dental Clinic", "عيادة العيون": "Ophthalmology Clinic" };
+  // English display text for the demo reports only; anything a user types is shown as written.
+  const DEMO_EN = {
+    "جهاز تنفس صناعي": "Mechanical ventilator",
+    "إنذار متكرر لانخفاض ضغط الدائرة رغم تبديل الأنبوب وإعادة تشغيل الجهاز.": "Repeated low circuit pressure alarm despite replacing the tubing and restarting the device.",
+    "سارة العتيبي": "Sarah Alotaibi",
+    "جهاز أشعة متنقل": "Mobile X-ray unit",
+    "تعذر تحريك ذراع الجهاز، ويظهر رمز خطأ عند بدء الفحص.": "The device arm will not move, and an error code appears when starting an exam.",
+    "خالد الحربي": "Khalid Alharbi",
+    "تم استلام البلاغ، والفني في طريقه إلى القسم.": "Report received; a technician is on the way to the department.",
+    "محلل كيمياء حيوية": "Biochemistry analyzer",
+    "تظهر قراءة غير مستقرة لمسبار الحرارة بعد المعايرة.": "The temperature probe shows unstable readings after calibration.",
+    "نورة السالم": "Noura Alsalem",
+    "جارٍ فحص وحدة التحكم الحراري.": "Inspecting the thermal control unit.",
+    "مضخة حقن": "Infusion pump",
+    "تعطل زر بدء الضخ أثناء الفحص الدوري.": "The start-infusion button failed during a routine check.",
+    "ريم القحطاني": "Reem Alqahtani",
+    "تم تحديد الخلل في لوحة التحكم. ننتظر وصول القطعة البديلة.": "Fault located in the control board. Waiting for the replacement part to arrive.",
+    "جهاز تخدير": "Anesthesia machine",
+    "تمت صيانة حساس التدفق واختباره بنجاح.": "The flow sensor was serviced and tested successfully.",
+    "مازن الدوسري": "Mazen Aldosari",
+    "اكتمل الإصلاح واجتاز الجهاز اختبار السلامة.": "Repair complete; the device passed its safety test.",
+    "جهاز تخطيط قلب": "ECG machine",
+    "الطباعة تتوقف في منتصف التقرير بعد تبديل الورق.": "Printing stops midway through the report after changing the paper.",
+    "لمياء الزهراني": "Lamia Alzahrani"
+  };
+  const I18N = {
+    ar: {
+      locale: "ar-SA-u-ca-gregory",
+      pageTitle: "جسر | بلاغات الأجهزة الطبية",
+      metaDescription: "جسر للتواصل السريع بين الممارسين الصحيين والهندسة الطبية عند تعطل الأجهزة.",
+      brandName: "جسر", brandLabel: "جسر، الصفحة الرئيسية", brandTagline: "بلاغات الأجهزة الطبية",
+      roleGroup: "اختيار نوع المستخدم", roleClinician: "ممارس صحي", roleEngineering: "هندسة طبية",
+      langToggle: "English", langToggleLabel: "Switch to English",
+      footerTagline: "جسر — حين يتوقف الجهاز، يبدأ التواصل.", footerStorage: "بيانات محفوظة على هذا الجهاز فقط",
+      priority: { critical: "حرج", medium: "متوسط", low: "منخفض" },
+      reasonCritical: "الرعاية أو السلامة متأثرة، ولا يتوفر جهاز بديل؛ لذلك صُنّف البلاغ حرجاً.",
+      reasonMedium: "الرعاية أو السلامة متأثرة، لكن يتوفر جهاز بديل؛ لذلك صُنّف البلاغ متوسطاً.",
+      reasonLow: "لا يوجد توقف أو خطر على الرعاية، لذا صُنّف البلاغ منخفضاً.",
+      reasonPending: "أجب عن السؤالين لاحتساب أولوية البلاغ تلقائياً.",
+      readFailed: "تعذر قراءة البلاغات المحلية",
+      saveFailed: "تعذر حفظ البيانات على هذا الجهاز. تحقق من مساحة التخزين.",
+      minutesAgo: (n) => `منذ ${n} د`, hoursAgo: (n) => `منذ ${n} س`, daysAgo: (n) => `منذ ${n} يوم`,
+      reportHeading: "أبلغ عن تعطل جهاز", reportSub: "تفاصيل واضحة تصل مباشرة إلى فريق الهندسة الطبية.", reportNote: "نموذج قصير · أقل من دقيقة",
+      formTitle: "بيانات البلاغ", formSub: "املأ الحقول المطلوبة لبدء المتابعة.",
+      department: "القسم / العيادة", departmentPlaceholder: "اختر القسم أو العيادة",
+      equipment: "اسم الجهاز", equipmentPlaceholder: "مثال: جهاز تنفس صناعي",
+      equipmentNumber: "رقم الجهاز", optional: "اختياري", equipmentNumberPlaceholder: "مثال: ICU-04",
+      reporter: "اسم المبلّغ", reporterPlaceholder: "الاسم",
+      extension: "التحويلة", extensionPlaceholder: "رقم التحويلة",
+      description: "وصف العطل", descriptionPlaceholder: "ما الذي حدث؟ اذكر الرسالة أو السلوك الظاهر على الجهاز.",
+      riskQuestion: "هل توقفت الرعاية أو أصبحت السلامة في خطر؟", replacementQuestion: "هل يتوفر جهاز بديل؟",
+      yes: "نعم", no: "لا", questionMark: "؟",
+      priorityWaiting: "الأولوية: بانتظار الإجابات", priorityWaitingHint: "أجب عن السؤالين لتظهر الأولوية وتفسيرها قبل الإرسال.",
+      priorityAuto: (label) => `الأولوية التلقائية: ${label}`,
+      requiredCaption: "حقول مطلوبة · أدخل بيانات الجهاز والتواصل المطلوبة فقط.", submit: "إرسال البلاغ",
+      myReports: "بلاغاتي", myReportsSub: "عرض تجريبي مشترك على هذا الجهاز",
+      noReportsTitle: "لا توجد بلاغات بعد", noReportsCopy: "أرسل أول بلاغ ليظهر هنا.",
+      lastReplyFrom: (date) => `آخر رد من الهندسة · ${date}`, awaitingUpdate: "بانتظار تحديث فريق الهندسة الطبية",
+      incomplete: "أكمل الحقول المطلوبة والإجابات قبل إرسال البلاغ.", emptyRequired: "أدخل قيمة في جميع الحقول المطلوبة.",
+      submitted: (id) => `تم إرسال البلاغ بنجاح · رقم البلاغ ${id}`,
+      engHeading: "لوحة الهندسة الطبية", engSub: "رتّب الأولويات، سجّل التحديثات، وتابع حالة كل جهاز.", engNote: "الأولوية أولاً · ثم الأقدم",
+      metricsLabel: "مؤشرات البلاغات", openReports: "بلاغات مفتوحة", unitReport: "بلاغ",
+      avgReceive: "متوسط زمن الاستلام", unitMinute: "دقيقة", avgRepair: "متوسط زمن الإصلاح", unitHour: "ساعة",
+      queueTitle: "قائمة البلاغات", queueSummary: (visible, total) => `${visible} من ${total} بلاغ · مرتبة حسب الأولوية ثم وقت الإرسال`,
+      filterStatus: "تصفية حسب الحالة", allStatuses: "كل الحالات", filterDepartment: "تصفية حسب القسم", allDepartments: "كل الأقسام",
+      noMatchTitle: "لا توجد بلاغات مطابقة", noMatchCopy: "غيّر محددات التصفية لعرض بلاغات أخرى.",
+      reporterMeta: (v) => `المبلّغ: ${v}`, extensionMeta: (v) => `التحويلة: ${v}`, deviceNumberMeta: (v) => `رقم الجهاز: ${v}`, unspecified: "غير محدد",
+      originalAuto: "التصنيف التلقائي الأصلي", lastUpdate: (date) => `آخر تحديث مسجل · ${date}`,
+      statusHistory: "سجل الحالة:", historySeparator: " ← ",
+      overrideLabel: "تعديل الأولوية يدوياً", overrideAria: (id) => `تعديل أولوية ${id}`, autoOption: (label) => `تلقائي · ${label}`,
+      statusLabel: "تحديث الحالة", statusAria: (id) => `تحديث حالة البلاغ ${id}`,
+      replyLabel: "إضافة رد أو ملاحظة", replyPlaceholder: "رد أو ملاحظة للفريق...", add: "إضافة",
+      statusUpdated: (status) => `تم تحديث الحالة إلى «${status}».`,
+      overrideSaved: "تم حفظ الأولوية المعدّلة، والتصنيف التلقائي الأصلي محفوظ.", overrideCleared: "عادت الأولوية إلى التصنيف التلقائي.",
+      replyAdded: "أضيفت الملاحظة إلى سجل البلاغ."
+    },
+    en: {
+      locale: "en-GB",
+      pageTitle: "Jisr | Medical Equipment Reports",
+      metaDescription: "Jisr connects healthcare practitioners with biomedical engineering quickly when medical devices fail.",
+      brandName: "Jisr", brandLabel: "Jisr, home", brandTagline: "Medical equipment reports",
+      roleGroup: "Choose user type", roleClinician: "Practitioner", roleEngineering: "Biomedical Eng.",
+      langToggle: "عربي", langToggleLabel: "التبديل إلى العربية",
+      footerTagline: "Jisr — when a device stops, communication starts.", footerStorage: "Data is stored on this device only",
+      priority: { critical: "Critical", medium: "Medium", low: "Low" },
+      reasonCritical: "Care or safety is affected and no replacement device is available, so the report is classified as critical.",
+      reasonMedium: "Care or safety is affected, but a replacement device is available, so the report is classified as medium.",
+      reasonLow: "Care is not interrupted and safety is not at risk, so the report is classified as low.",
+      reasonPending: "Answer both questions to calculate the report priority automatically.",
+      readFailed: "Could not read local reports",
+      saveFailed: "Could not save data on this device. Check available storage.",
+      minutesAgo: (n) => `${n} min ago`, hoursAgo: (n) => `${n} h ago`, daysAgo: (n) => `${n} ${n === 1 ? "day" : "days"} ago`,
+      reportHeading: "Report a device failure", reportSub: "Clear details that go straight to the biomedical engineering team.", reportNote: "Short form · under a minute",
+      formTitle: "Report details", formSub: "Fill in the required fields to start follow-up.",
+      department: "Department / clinic", departmentPlaceholder: "Choose a department or clinic",
+      equipment: "Device name", equipmentPlaceholder: "e.g. Mechanical ventilator",
+      equipmentNumber: "Device number", optional: "Optional", equipmentNumberPlaceholder: "e.g. ICU-04",
+      reporter: "Reporter name", reporterPlaceholder: "Name",
+      extension: "Extension", extensionPlaceholder: "Phone extension",
+      description: "Fault description", descriptionPlaceholder: "What happened? Mention the message or behavior shown on the device.",
+      riskQuestion: "Has care stopped or is safety at risk?", replacementQuestion: "Is a replacement device available?",
+      yes: "Yes", no: "No", questionMark: "?",
+      priorityWaiting: "Priority: awaiting answers", priorityWaitingHint: "Answer both questions to see the priority and its explanation before sending.",
+      priorityAuto: (label) => `Automatic priority: ${label}`,
+      requiredCaption: "Required fields · enter only the device and contact details requested.", submit: "Send report",
+      myReports: "My reports", myReportsSub: "Shared demo view on this device",
+      noReportsTitle: "No reports yet", noReportsCopy: "Send your first report and it will appear here.",
+      lastReplyFrom: (date) => `Latest reply from engineering · ${date}`, awaitingUpdate: "Awaiting an update from biomedical engineering",
+      incomplete: "Complete the required fields and answers before sending the report.", emptyRequired: "Enter a value in every required field.",
+      submitted: (id) => `Report sent successfully · Report number ${id}`,
+      engHeading: "Biomedical engineering dashboard", engSub: "Set priorities, log updates, and track every device.", engNote: "Priority first · then oldest",
+      metricsLabel: "Report indicators", openReports: "Open reports", unitReport: "reports",
+      avgReceive: "Average time to receive", unitMinute: "min", avgRepair: "Average time to repair", unitHour: "h",
+      queueTitle: "Report queue", queueSummary: (visible, total) => `${visible} of ${total} reports · sorted by priority, then time sent`,
+      filterStatus: "Filter by status", allStatuses: "All statuses", filterDepartment: "Filter by department", allDepartments: "All departments",
+      noMatchTitle: "No matching reports", noMatchCopy: "Change the filters to see other reports.",
+      reporterMeta: (v) => `Reporter: ${v}`, extensionMeta: (v) => `Extension: ${v}`, deviceNumberMeta: (v) => `Device number: ${v}`, unspecified: "Not specified",
+      originalAuto: "Original automatic classification", lastUpdate: (date) => `Latest logged update · ${date}`,
+      statusHistory: "Status history:", historySeparator: " → ",
+      overrideLabel: "Override priority manually", overrideAria: (id) => `Override priority of ${id}`, autoOption: (label) => `Automatic · ${label}`,
+      statusLabel: "Update status", statusAria: (id) => `Update status of report ${id}`,
+      replyLabel: "Add a reply or note", replyPlaceholder: "Reply or note for the team...", add: "Add",
+      statusUpdated: (status) => `Status updated to "${status}".`,
+      overrideSaved: "Priority override saved; the original automatic classification is kept.", overrideCleared: "Priority returned to the automatic classification.",
+      replyAdded: "Note added to the report log."
+    }
+  };
+  let lang = loadLanguage();
+  function loadLanguage() {
+    try { return localStorage.getItem(LANG_KEY) === "en" ? "en" : "ar"; } catch { return "ar"; }
+  }
+  function t(key, ...args) {
+    const value = I18N[lang][key];
+    return typeof value === "function" ? value(...args) : value;
+  }
+  // Stored values stay in Arabic so existing data keeps working; these only translate what is shown.
+  const statusLabel = (status) => (lang === "en" && STATUS_EN[status]) || status;
+  const departmentLabel = (department) => (lang === "en" && DEPARTMENT_EN[department]) || department;
+  const demoText = (value) => (lang === "en" && DEMO_EN[value]) || value;
   const $ = (selector, root = document) => root.querySelector(selector);
   const app = $("#app-main");
   let activeRole = "clinician";
@@ -56,7 +197,7 @@
       saveReports(seeded);
       return seeded;
     } catch (error) {
-      console.error("تعذر قراءة البلاغات المحلية", error);
+      console.error(t("readFailed"), error);
       return seedReports();
     }
   }
@@ -65,7 +206,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(reports));
       return true;
     } catch (error) {
-      toast("تعذر حفظ البيانات على هذا الجهاز. تحقق من مساحة التخزين.", "error");
+      toast(t("saveFailed"), "error");
       console.error(error);
       return false;
     }
@@ -76,10 +217,10 @@
     return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   }
   function classify(risk, replacement) {
-    if (risk === "yes" && replacement === "no") return { key: "critical", reason: "الرعاية أو السلامة متأثرة، ولا يتوفر جهاز بديل؛ لذلك صُنّف البلاغ حرجاً." };
-    if (risk === "yes" && replacement === "yes") return { key: "medium", reason: "الرعاية أو السلامة متأثرة، لكن يتوفر جهاز بديل؛ لذلك صُنّف البلاغ متوسطاً." };
-    if (risk === "no") return { key: "low", reason: "لا يوجد توقف أو خطر على الرعاية، لذا صُنّف البلاغ منخفضاً." };
-    return { key: "low", reason: "أجب عن السؤالين لاحتساب أولوية البلاغ تلقائياً." };
+    if (risk === "yes" && replacement === "no") return { key: "critical", reason: t("reasonCritical") };
+    if (risk === "yes" && replacement === "yes") return { key: "medium", reason: t("reasonMedium") };
+    if (risk === "no") return { key: "low", reason: t("reasonLow") };
+    return { key: "low", reason: t("reasonPending") };
   }
   function priorityOf(report) { return report.priorityOverride || classify(report.risk, report.replacement).key; }
   function statusClass(status) {
@@ -87,18 +228,18 @@
     if (status === "بانتظار قطع غيار") return "waiting";
     return "";
   }
-  function badge(priority) { return `<span class="severity-badge ${priority}">${PRIORITY_LABELS[priority]}</span>`; }
+  function badge(priority) { return `<span class="severity-badge ${priority}">${t("priority")[priority]}</span>`; }
   function formatDate(iso, includeTime = true) {
     if (!iso) return "—";
     const date = new Date(iso);
-    return new Intl.DateTimeFormat("ar-SA-u-ca-gregory", includeTime ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "long", year: "numeric" }).format(date);
+    return new Intl.DateTimeFormat(t("locale"), includeTime ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "long", year: "numeric" }).format(date);
   }
   function relativeTime(iso) {
     const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-    if (minutes < 60) return `منذ ${minutes} د`;
+    if (minutes < 60) return t("minutesAgo", minutes);
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `منذ ${hours} س`;
-    return `منذ ${Math.floor(hours / 24)} يوم`;
+    if (hours < 24) return t("hoursAgo", hours);
+    return t("daysAgo", Math.floor(hours / 24));
   }
   function toast(message, type = "") {
     const region = $("#toast-region");
@@ -131,28 +272,28 @@
   function renderClinician() {
     const latest = [...reports].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     return `<section class="page-head">
-      <div><h1>أبلغ عن تعطل جهاز</h1><p class="subhead">تفاصيل واضحة تصل مباشرة إلى فريق الهندسة الطبية.</p></div>
-      <div class="head-note">${icon("shield")}<span>نموذج قصير · أقل من دقيقة</span></div>
+      <div><h1>${t("reportHeading")}</h1><p class="subhead">${t("reportSub")}</p></div>
+      <div class="head-note">${icon("shield")}<span>${t("reportNote")}</span></div>
     </section>
     <section class="clinician-layout">
       <form class="panel report-form" id="report-form" novalidate>
-        <div class="section-title"><div><h2>بيانات البلاغ</h2><p>املأ الحقول المطلوبة لبدء المتابعة.</p></div></div>
+        <div class="section-title"><div><h2>${t("formTitle")}</h2><p>${t("formSub")}</p></div></div>
         <div class="form-grid">
-          <div class="field"><label for="department">القسم / العيادة <span class="required">*</span></label><select id="department" name="department" required><option value="" selected disabled>اختر القسم أو العيادة</option>${DEPARTMENTS.map((department) => `<option value="${escapeHTML(department)}">${escapeHTML(department)}</option>`).join("")}</select></div>
-          <div class="field"><label for="equipment">اسم الجهاز <span class="required">*</span></label><input id="equipment" name="equipment" required placeholder="مثال: جهاز تنفس صناعي" /></div>
-          <div class="field"><label for="equipment-number">رقم الجهاز <span class="optional-hint">اختياري</span></label><input id="equipment-number" name="equipmentNumber" placeholder="مثال: ICU-04" /></div>
-          <div class="field"><label for="reporter">اسم المبلّغ <span class="required">*</span></label><input id="reporter" name="reporter" required autocomplete="name" placeholder="الاسم" /></div>
-          <div class="field"><label for="extension">التحويلة <span class="required">*</span></label><input id="extension" name="extension" required inputmode="tel" placeholder="رقم التحويلة" /></div>
-          <div class="field field-wide"><label for="description">وصف العطل <span class="required">*</span></label><textarea id="description" name="description" required maxlength="500" placeholder="ما الذي حدث؟ اذكر الرسالة أو السلوك الظاهر على الجهاز."></textarea></div>
-          <div class="question-card"><div class="question-title"><span class="field-label">هل توقفت الرعاية أو أصبحت السلامة في خطر؟ <span class="required">*</span></span><span class="question-mark" aria-hidden="true">؟</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="risk" value="yes" required /><span>نعم</span></label><label class="radio-option"><input type="radio" name="risk" value="no" required /><span>لا</span></label></div></div>
-          <div class="question-card"><div class="question-title"><span class="field-label">هل يتوفر جهاز بديل؟ <span class="required">*</span></span><span class="question-mark" aria-hidden="true">؟</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="replacement" value="yes" required /><span>نعم</span></label><label class="radio-option"><input type="radio" name="replacement" value="no" required /><span>لا</span></label></div></div>
+          <div class="field"><label for="department">${t("department")} <span class="required">*</span></label><select id="department" name="department" required><option value="" selected disabled>${t("departmentPlaceholder")}</option>${DEPARTMENTS.map((department) => `<option value="${escapeHTML(department)}">${escapeHTML(departmentLabel(department))}</option>`).join("")}</select></div>
+          <div class="field"><label for="equipment">${t("equipment")} <span class="required">*</span></label><input id="equipment" name="equipment" required placeholder="${t("equipmentPlaceholder")}" /></div>
+          <div class="field"><label for="equipment-number">${t("equipmentNumber")} <span class="optional-hint">${t("optional")}</span></label><input id="equipment-number" name="equipmentNumber" placeholder="${t("equipmentNumberPlaceholder")}" /></div>
+          <div class="field"><label for="reporter">${t("reporter")} <span class="required">*</span></label><input id="reporter" name="reporter" required autocomplete="name" placeholder="${t("reporterPlaceholder")}" /></div>
+          <div class="field"><label for="extension">${t("extension")} <span class="required">*</span></label><input id="extension" name="extension" required inputmode="tel" placeholder="${t("extensionPlaceholder")}" /></div>
+          <div class="field field-wide"><label for="description">${t("description")} <span class="required">*</span></label><textarea id="description" name="description" required maxlength="500" placeholder="${t("descriptionPlaceholder")}"></textarea></div>
+          <div class="question-card"><div class="question-title"><span class="field-label">${t("riskQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="risk" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="risk" value="no" required /><span>${t("no")}</span></label></div></div>
+          <div class="question-card"><div class="question-title"><span class="field-label">${t("replacementQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="replacement" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="replacement" value="no" required /><span>${t("no")}</span></label></div></div>
         </div>
-        <div class="severity-preview" id="severity-preview" aria-live="polite">${icon("shield")}<div class="severity-copy"><strong>الأولوية: بانتظار الإجابات</strong><p>أجب عن السؤالين لتظهر الأولوية وتفسيرها قبل الإرسال.</p></div></div>
-        <div class="form-actions"><p class="form-caption"><span class="required">*</span> حقول مطلوبة · أدخل بيانات الجهاز والتواصل المطلوبة فقط.</p><button class="button-primary" type="submit">إرسال البلاغ ${icon("plus")}</button></div>
+        <div class="severity-preview" id="severity-preview" aria-live="polite">${icon("shield")}<div class="severity-copy"><strong>${t("priorityWaiting")}</strong><p>${t("priorityWaitingHint")}</p></div></div>
+        <div class="form-actions"><p class="form-caption"><span class="required">*</span> ${t("requiredCaption")}</p><button class="button-primary" type="submit">${t("submit")} ${icon("plus")}</button></div>
       </form>
       <section class="panel list-panel" aria-labelledby="my-reports-title">
-        <div class="list-heading"><div><h2 id="my-reports-title">بلاغاتي</h2><p>عرض تجريبي مشترك على هذا الجهاز</p></div><span class="count-pill">${latest.length}</span></div>
-        <div class="reports-list">${latest.length ? latest.map(renderClinicianCard).join("") : emptyState("لا توجد بلاغات بعد", "أرسل أول بلاغ ليظهر هنا.")}
+        <div class="list-heading"><div><h2 id="my-reports-title">${t("myReports")}</h2><p>${t("myReportsSub")}</p></div><span class="count-pill">${latest.length}</span></div>
+        <div class="reports-list">${latest.length ? latest.map(renderClinicianCard).join("") : emptyState(t("noReportsTitle"), t("noReportsCopy"))}
         </div>
       </section>
     </section>`;
@@ -161,9 +302,9 @@
     const latestReply = report.replies?.at(-1);
     return `<article class="report-card">
       <div class="report-topline"><span class="report-id">${escapeHTML(report.id)}</span>${badge(priorityOf(report))}</div>
-      <h3 class="report-title">${escapeHTML(report.equipment)}</h3>
-      <div class="report-meta"><span>${escapeHTML(report.department)}</span><i class="meta-dot"></i><span class="status-badge ${statusClass(report.status)}">${escapeHTML(report.status)}</span><i class="meta-dot"></i><span>${relativeTime(report.createdAt)}</span></div>
-      ${latestReply ? `<div class="reply-preview"><strong>آخر رد من الهندسة · ${formatDate(latestReply.at)}</strong><p>${escapeHTML(latestReply.text)}</p></div>` : `<div class="report-meta"><span>بانتظار تحديث فريق الهندسة الطبية</span></div>`}
+      <h3 class="report-title">${escapeHTML(demoText(report.equipment))}</h3>
+      <div class="report-meta"><span>${escapeHTML(departmentLabel(report.department))}</span><i class="meta-dot"></i><span class="status-badge ${statusClass(report.status)}">${escapeHTML(statusLabel(report.status))}</span><i class="meta-dot"></i><span>${relativeTime(report.createdAt)}</span></div>
+      ${latestReply ? `<div class="reply-preview"><strong>${t("lastReplyFrom", formatDate(latestReply.at))}</strong><p>${escapeHTML(demoText(latestReply.text))}</p></div>` : `<div class="report-meta"><span>${t("awaitingUpdate")}</span></div>`}
     </article>`;
   }
   function emptyState(title, copy) {
@@ -177,7 +318,7 @@
     const result = classify(risk, replacement);
     const waiting = !risk || !replacement;
     preview.className = `severity-preview ${waiting ? "" : `severity-${result.key}`}`;
-    preview.innerHTML = `${icon(result.key === "critical" ? "wrench" : "shield")}<div class="severity-copy"><strong>${waiting ? "الأولوية: بانتظار الإجابات" : `الأولوية التلقائية: ${PRIORITY_LABELS[result.key]}`}</strong><p>${result.reason}</p></div>`;
+    preview.innerHTML = `${icon(result.key === "critical" ? "wrench" : "shield")}<div class="severity-copy"><strong>${waiting ? t("priorityWaiting") : t("priorityAuto", t("priority")[result.key])}</strong><p>${result.reason}</p></div>`;
   }
   function bindForm() {
     const form = $("#report-form", app);
@@ -187,14 +328,14 @@
       if (!form.reportValidity()) {
         const firstInvalid = form.querySelector(":invalid");
         firstInvalid?.focus();
-        toast("أكمل الحقول المطلوبة والإجابات قبل إرسال البلاغ.", "error");
+        toast(t("incomplete"), "error");
         return;
       }
       const emptyRequired = [...form.querySelectorAll('input[required]:not([type="radio"]), textarea[required]')]
         .find((field) => !field.value.trim());
       if (emptyRequired) {
         emptyRequired.focus();
-        toast("أدخل قيمة في جميع الحقول المطلوبة.", "error");
+        toast(t("emptyRequired"), "error");
         return;
       }
       const data = new FormData(form);
@@ -209,7 +350,7 @@
       reports.unshift(report);
       if (!saveReports(reports)) { reports.shift(); return; }
       render();
-      toast(`تم إرسال البلاغ بنجاح · رقم البلاغ ${report.id}`);
+      toast(t("submitted", report.id));
       app.focus();
     });
   }
@@ -233,43 +374,43 @@
     }).filter((n) => n !== null && n >= 0);
     const avgReceive = receiveTimes.length ? `${(receiveTimes.reduce((a, b) => a + b, 0) / receiveTimes.length).toFixed(0)}` : "—";
     const avgRepair = repairTimes.length ? `${(repairTimes.reduce((a, b) => a + b, 0) / repairTimes.length).toFixed(1)}` : "—";
-    const departments = [...new Set(reports.map((report) => report.department))].sort((a, b) => a.localeCompare(b, "ar"));
+    const departments = [...new Set(reports.map((report) => report.department))].sort((a, b) => departmentLabel(a).localeCompare(departmentLabel(b), lang));
     const visible = sorted.filter((report) => (!currentFilters.status || report.status === currentFilters.status) && (!currentFilters.department || report.department === currentFilters.department));
-    return `<section class="page-head engineering-head"><div><h1>لوحة الهندسة الطبية</h1><p class="subhead">رتّب الأولويات، سجّل التحديثات، وتابع حالة كل جهاز.</p></div><div class="head-note">${icon("wrench")}<span>الأولوية أولاً · ثم الأقدم</span></div></section>
+    return `<section class="page-head engineering-head"><div><h1>${t("engHeading")}</h1><p class="subhead">${t("engSub")}</p></div><div class="head-note">${icon("wrench")}<span>${t("engNote")}</span></div></section>
       <section class="engineering-layout">
-        <div class="metric-grid" aria-label="مؤشرات البلاغات">
-          <article class="metric-card critical-metric"><span class="metric-label">بلاغات مفتوحة</span><strong class="metric-value">${openCount}<small>بلاغ</small></strong></article>
-          <article class="metric-card"><span class="metric-label">متوسط زمن الاستلام</span><strong class="metric-value">${avgReceive}<small>دقيقة</small></strong></article>
-          <article class="metric-card"><span class="metric-label">متوسط زمن الإصلاح</span><strong class="metric-value">${avgRepair}<small>ساعة</small></strong></article>
+        <div class="metric-grid" aria-label="${t("metricsLabel")}">
+          <article class="metric-card critical-metric"><span class="metric-label">${t("openReports")}</span><strong class="metric-value">${openCount}<small>${t("unitReport")}</small></strong></article>
+          <article class="metric-card"><span class="metric-label">${t("avgReceive")}</span><strong class="metric-value">${avgReceive}<small>${t("unitMinute")}</small></strong></article>
+          <article class="metric-card"><span class="metric-label">${t("avgRepair")}</span><strong class="metric-value">${avgRepair}<small>${t("unitHour")}</small></strong></article>
         </div>
         <section class="panel workspace-panel" aria-labelledby="queue-title">
-          <div class="workspace-toolbar"><div><h2 id="queue-title">قائمة البلاغات</h2><p>${visible.length} من ${reports.length} بلاغ · مرتبة حسب الأولوية ثم وقت الإرسال</p></div>
-            <div class="filters"><label class="sr-only" for="status-filter">تصفية حسب الحالة</label><select id="status-filter" class="filter-select"><option value="">كل الحالات</option>${STATUSES.map((status) => `<option value="${escapeHTML(status)}" ${currentFilters.status === status ? "selected" : ""}>${escapeHTML(status)}</option>`).join("")}</select>
-              <label class="sr-only" for="department-filter">تصفية حسب القسم</label><select id="department-filter" class="filter-select"><option value="">كل الأقسام</option>${departments.map((department) => `<option value="${escapeHTML(department)}" ${currentFilters.department === department ? "selected" : ""}>${escapeHTML(department)}</option>`).join("")}</select>
+          <div class="workspace-toolbar"><div><h2 id="queue-title">${t("queueTitle")}</h2><p>${t("queueSummary", visible.length, reports.length)}</p></div>
+            <div class="filters"><label class="sr-only" for="status-filter">${t("filterStatus")}</label><select id="status-filter" class="filter-select"><option value="">${t("allStatuses")}</option>${STATUSES.map((status) => `<option value="${escapeHTML(status)}" ${currentFilters.status === status ? "selected" : ""}>${escapeHTML(statusLabel(status))}</option>`).join("")}</select>
+              <label class="sr-only" for="department-filter">${t("filterDepartment")}</label><select id="department-filter" class="filter-select"><option value="">${t("allDepartments")}</option>${departments.map((department) => `<option value="${escapeHTML(department)}" ${currentFilters.department === department ? "selected" : ""}>${escapeHTML(departmentLabel(department))}</option>`).join("")}</select>
             </div>
           </div>
-          <div class="engineering-list">${visible.length ? visible.map(renderEngineeringCard).join("") : emptyState("لا توجد بلاغات مطابقة", "غيّر محددات التصفية لعرض بلاغات أخرى.")}</div>
+          <div class="engineering-list">${visible.length ? visible.map(renderEngineeringCard).join("") : emptyState(t("noMatchTitle"), t("noMatchCopy"))}</div>
         </section>
       </section>`;
   }
   function renderEngineeringCard(report) {
     const automatic = classify(report.risk, report.replacement);
-    const statusHistory = (report.statusEvents || []).map((event) => `${escapeHTML(event.status)} · ${formatDate(event.at)}`).join(" ← ");
+    const statusHistory = (report.statusEvents || []).map((event) => `${escapeHTML(statusLabel(event.status))} · ${formatDate(event.at)}`).join(t("historySeparator"));
     const replies = report.replies || [];
     return `<article class="engineering-card" data-report-id="${escapeHTML(report.id)}">
       <div class="engineering-card-main">
-        <div class="report-topline"><span class="report-id">${escapeHTML(report.id)}</span>${badge(priorityOf(report))}<span class="status-badge ${statusClass(report.status)}">${escapeHTML(report.status)}</span></div>
-        <div class="engineering-card-title-row"><h3>${escapeHTML(report.equipment)}</h3><span class="meta-dot"></span><span class="report-meta">${escapeHTML(report.department)}</span></div>
-        <p class="engineering-description">${escapeHTML(report.description)}</p>
-        <div class="engineering-meta"><span>المبلّغ: ${escapeHTML(report.reporter)}</span><span>التحويلة: ${escapeHTML(report.extension)}</span><span>رقم الجهاز: ${escapeHTML(report.equipmentNumber || "غير محدد")}</span><span>${formatDate(report.createdAt)} · ${relativeTime(report.createdAt)}</span></div>
-        <div class="auto-severity" style="margin-top:10px">التصنيف التلقائي الأصلي ${badge(automatic.key)} <span>— ${escapeHTML(automatic.reason)}</span></div>
-        ${replies.length ? `<div class="reply-preview"><strong>آخر تحديث مسجل · ${formatDate(replies.at(-1).at)}</strong><p>${escapeHTML(replies.at(-1).text)}</p></div>` : ""}
-        <div class="history-note"><strong>سجل الحالة:</strong> ${statusHistory}</div>
+        <div class="report-topline"><span class="report-id">${escapeHTML(report.id)}</span>${badge(priorityOf(report))}<span class="status-badge ${statusClass(report.status)}">${escapeHTML(statusLabel(report.status))}</span></div>
+        <div class="engineering-card-title-row"><h3>${escapeHTML(demoText(report.equipment))}</h3><span class="meta-dot"></span><span class="report-meta">${escapeHTML(departmentLabel(report.department))}</span></div>
+        <p class="engineering-description">${escapeHTML(demoText(report.description))}</p>
+        <div class="engineering-meta"><span>${t("reporterMeta", escapeHTML(demoText(report.reporter)))}</span><span>${t("extensionMeta", escapeHTML(report.extension))}</span><span>${t("deviceNumberMeta", escapeHTML(report.equipmentNumber || t("unspecified")))}</span><span>${formatDate(report.createdAt)} · ${relativeTime(report.createdAt)}</span></div>
+        <div class="auto-severity" style="margin-top:10px">${t("originalAuto")} ${badge(automatic.key)} <span>— ${escapeHTML(automatic.reason)}</span></div>
+        ${replies.length ? `<div class="reply-preview"><strong>${t("lastUpdate", formatDate(replies.at(-1).at))}</strong><p>${escapeHTML(demoText(replies.at(-1).text))}</p></div>` : ""}
+        <div class="history-note"><strong>${t("statusHistory")}</strong> ${statusHistory}</div>
       </div>
       <div class="engineering-side">
-        <div><label class="control-label" for="severity-${escapeHTML(report.id)}">تعديل الأولوية يدوياً</label><div class="severity-control"><select class="severity-select" id="severity-${escapeHTML(report.id)}" data-action="severity" aria-label="تعديل أولوية ${escapeHTML(report.id)}"><option value="auto" ${!report.priorityOverride ? "selected" : ""}>تلقائي · ${PRIORITY_LABELS[automatic.key]}</option><option value="critical" ${report.priorityOverride === "critical" ? "selected" : ""}>حرج</option><option value="medium" ${report.priorityOverride === "medium" ? "selected" : ""}>متوسط</option><option value="low" ${report.priorityOverride === "low" ? "selected" : ""}>منخفض</option></select></div></div>
-        <div><label class="control-label" for="status-${escapeHTML(report.id)}">تحديث الحالة</label><select class="severity-select status-select" id="status-${escapeHTML(report.id)}" data-action="status" aria-label="تحديث حالة البلاغ ${escapeHTML(report.id)}">${STATUSES.map((status) => `<option value="${escapeHTML(status)}" ${report.status === status ? "selected" : ""}>${escapeHTML(status)}</option>`).join("")}</select></div>
-        <form class="reply-row" data-action="reply"><label class="sr-only" for="reply-${escapeHTML(report.id)}">إضافة رد أو ملاحظة</label><input id="reply-${escapeHTML(report.id)}" class="reply-input" name="reply" maxlength="300" placeholder="رد أو ملاحظة للفريق..." required /><button type="submit" class="button-secondary">إضافة</button></form>
+        <div><label class="control-label" for="severity-${escapeHTML(report.id)}">${t("overrideLabel")}</label><div class="severity-control"><select class="severity-select" id="severity-${escapeHTML(report.id)}" data-action="severity" aria-label="${t("overrideAria", escapeHTML(report.id))}"><option value="auto" ${!report.priorityOverride ? "selected" : ""}>${t("autoOption", t("priority")[automatic.key])}</option><option value="critical" ${report.priorityOverride === "critical" ? "selected" : ""}>${t("priority").critical}</option><option value="medium" ${report.priorityOverride === "medium" ? "selected" : ""}>${t("priority").medium}</option><option value="low" ${report.priorityOverride === "low" ? "selected" : ""}>${t("priority").low}</option></select></div></div>
+        <div><label class="control-label" for="status-${escapeHTML(report.id)}">${t("statusLabel")}</label><select class="severity-select status-select" id="status-${escapeHTML(report.id)}" data-action="status" aria-label="${t("statusAria", escapeHTML(report.id))}">${STATUSES.map((status) => `<option value="${escapeHTML(status)}" ${report.status === status ? "selected" : ""}>${escapeHTML(statusLabel(status))}</option>`).join("")}</select></div>
+        <form class="reply-row" data-action="reply"><label class="sr-only" for="reply-${escapeHTML(report.id)}">${t("replyLabel")}</label><input id="reply-${escapeHTML(report.id)}" class="reply-input" name="reply" maxlength="300" placeholder="${t("replyPlaceholder")}" required /><button type="submit" class="button-secondary">${t("add")}</button></form>
       </div>
     </article>`;
   }
@@ -293,13 +434,13 @@
       report.statusEvents ||= [];
       report.statusEvents.push({ status: report.status, at: new Date().toISOString() });
       commit();
-      toast(`تم تحديث الحالة إلى «${report.status}».`);
+      toast(t("statusUpdated", statusLabel(report.status)));
       return;
     }
     if (control.dataset.action !== "severity") return;
     report.priorityOverride = control.value === "auto" ? null : control.value;
     commit();
-    toast(report.priorityOverride ? "تم حفظ الأولوية المعدّلة، والتصنيف التلقائي الأصلي محفوظ." : "عادت الأولوية إلى التصنيف التلقائي.");
+    toast(report.priorityOverride ? t("overrideSaved") : t("overrideCleared"));
   }
   function handleEngineeringSubmit(event) {
     const form = event.target.closest('form[data-action="reply"]');
@@ -312,7 +453,7 @@
     report.replies ||= [];
     report.replies.push({ text, at: new Date().toISOString() });
     commit();
-    toast("أضيفت الملاحظة إلى سجل البلاغ.");
+    toast(t("replyAdded"));
   }
   document.querySelectorAll(".role-button").forEach((button) => button.addEventListener("click", () => {
     activeRole = button.dataset.role;
@@ -324,7 +465,24 @@
     render();
     app.focus();
   }));
-  const todayLabel = $("#today-label");
-  todayLabel.textContent = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  function applyLanguage() {
+    const root = document.documentElement;
+    root.lang = lang;
+    root.dir = lang === "ar" ? "rtl" : "ltr";
+    document.title = t("pageTitle");
+    $('meta[name="description"]')?.setAttribute("content", t("metaDescription"));
+    document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t(node.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-label]").forEach((node) => { node.setAttribute("aria-label", t(node.dataset.i18nLabel)); });
+    const toggle = $("#lang-toggle");
+    toggle.lang = lang === "ar" ? "en" : "ar";
+    $("#today-label").textContent = new Intl.DateTimeFormat(t("locale"), { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  }
+  $("#lang-toggle").addEventListener("click", () => {
+    lang = lang === "ar" ? "en" : "ar";
+    try { localStorage.setItem(LANG_KEY, lang); } catch { /* the choice just won't persist */ }
+    applyLanguage();
+    render();
+  });
+  applyLanguage();
   render();
 })();

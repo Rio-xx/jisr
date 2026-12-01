@@ -14,18 +14,19 @@
     <div class="ambient ambient-two" aria-hidden="true"></div>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="#" aria-label="جسر، الصفحة الرئيسية">
+        <a class="brand" href="#" aria-label="جسر، الصفحة الرئيسية" data-i18n-label="brandLabel">
           <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M7 18h22M18 7v22"/><circle cx="18" cy="18" r="14"/></svg></span>
-          <span><strong>جسر</strong><small>بلاغات الأجهزة الطبية</small></span>
+          <span><strong data-i18n="brandName">جسر</strong><small data-i18n="brandTagline">بلاغات الأجهزة الطبية</small></span>
         </a>
         <div class="topbar-meta"><span id="today-label"></span></div>
-        <div class="role-switch" role="group" aria-label="اختيار نوع المستخدم">
-          <button type="button" class="role-button is-active" data-role="clinician" aria-pressed="true">ممارس صحي</button>
-          <button type="button" class="role-button" data-role="engineering" aria-pressed="false">هندسة طبية</button>
+        <button type="button" class="lang-button" id="lang-toggle" lang="en" data-i18n="langToggle" data-i18n-label="langToggleLabel" aria-label="Switch to English">English</button>
+        <div class="role-switch" role="group" aria-label="اختيار نوع المستخدم" data-i18n-label="roleGroup">
+          <button type="button" class="role-button is-active" data-role="clinician" aria-pressed="true" data-i18n="roleClinician">ممارس صحي</button>
+          <button type="button" class="role-button" data-role="engineering" aria-pressed="false" data-i18n="roleEngineering">هندسة طبية</button>
         </div>
       </header>
       <main id="app-main" tabindex="-1"></main>
-      <footer class="site-footer"><span>جسر — حين يتوقف الجهاز، يبدأ التواصل.</span><span>بيانات محفوظة على هذا الجهاز فقط</span></footer>
+      <footer class="site-footer"><span data-i18n="footerTagline">جسر — حين يتوقف الجهاز، يبدأ التواصل.</span><span data-i18n="footerStorage">بيانات محفوظة على هذا الجهاز فقط</span></footer>
     </div>
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
     <script src="./js/app.js"></script>
