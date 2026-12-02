@@ -122,6 +122,25 @@ h1, h2, h3, p { margin-top: 0; }
 .severity-badge.critical { color: var(--red); background: var(--red-soft); }
 .severity-badge.medium { color: var(--amber); background: var(--amber-soft); }
 .severity-badge.low { color: var(--green); background: var(--green-soft); }
+.badge-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.reg-badge { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; white-space: nowrap; color: #6f3599; background: #f4ecfb; border: 1px solid #e2d0f2; }
+.three-axis-preview { flex-direction: column; }
+.axis-preview-grid { display: grid; gap: 8px; margin-top: 8px; }
+.axis-item { padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.78); border: 1px solid var(--line); }
+.axis-item p { margin: 5px 0 0; color: #4f696d; font-size: 11px; line-height: 1.5; }
+.auto-block { margin-top: 10px; padding: 10px 11px; border-radius: 9px; border: 1px solid #e4eeec; background: #f8fbfa; display: grid; gap: 6px; }
+.auto-reasons { color: #5f777a; font-size: 11px; line-height: 1.55; }
+.override-audit-line { color: #6c4d18; background: #fff8e8; border: 1px solid #efe0bd; border-radius: 6px; padding: 5px 8px; font-size: 10px; line-height: 1.5; }
+.check-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #f9fbfa; font-size: 11px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.check-row input { width: 15px; height: 15px; accent-color: var(--teal); flex: 0 0 auto; }
+.override-form { display: grid; gap: 7px; padding: 10px; border: 1px solid #e4eeec; border-radius: 10px; background: #fafcfc; }
+.override-grid { display: grid; gap: 6px; }
+.mini-field { display: grid; gap: 3px; }
+.mini-field span { color: #687f82; font-size: 10px; font-weight: 600; }
+.mini-field .severity-select { min-height: 33px; padding: 5px 8px; font-size: 11px; background: white; }
+.override-actions { display: flex; gap: 6px; align-items: center; }
+.override-actions .button-secondary { min-height: 33px; font-size: 11px; flex: 1; }
+.override-actions .button-quiet { min-height: 33px; font-size: 11px; }
 .status-badge { color: #547276; background: #eef3f2; }
 .status-badge.done { color: #397866; background: #e7f3ec; }
 .status-badge.waiting { color: #926b2c; background: #fff5e1; }

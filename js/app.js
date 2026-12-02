@@ -3,8 +3,8 @@
 
   const Jisr = window.Jisr;
   const { STATUSES, DEPARTMENTS } = Jisr;
-  const { getLang, setLang, t, statusLabel, departmentLabel, demoText } = Jisr.i18n;
-  const { PRIORITY_ORDER, classifyLegacy, priorityOf } = Jisr.priority;
+  const { getLang, setLang, t, statusLabel, departmentLabel, categoryLabel, demoText } = Jisr.i18n;
+  const { CATEGORIES, classify, effectiveClassification, compareEngineeringQueue } = Jisr.priority;
   const { getReports, saveReports, makeReportId } = Jisr.store;
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -23,8 +23,18 @@
     return "";
   }
 
-  function badge(priority) {
-    return `<span class="severity-badge ${priority}">${t("priority")[priority]}</span>`;
+  function opBadge(level) {
+    return `<span class="severity-badge ${level}">${escapeHTML(t("axisOperational"))}: ${escapeHTML(t("priority")[level])}</span>`;
+  }
+
+  function safetyBadge(level) {
+    const cls = level === "high" ? "critical" : level;
+    return `<span class="severity-badge safety-badge ${cls}">${escapeHTML(t("axisSafety"))}: ${escapeHTML(t("safety")[level])}</span>`;
+  }
+
+  function regBadge(flag) {
+    if (!flag) return "";
+    return `<span class="reg-badge">${escapeHTML(t("regReviewNeeded"))}</span>`;
   }
 
   function formatDate(iso, includeTime = true) {
@@ -71,6 +81,10 @@
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.inbox}</svg>`;
   }
 
+  function formatReasons(keys) {
+    return (keys || []).map((key) => escapeHTML(t(key))).join(" · ");
+  }
+
   function render() {
     app.classList.remove("page-enter");
     app.innerHTML = activeRole === "clinician" ? renderClinician() : renderEngineering();
@@ -91,15 +105,21 @@
         <div class="section-title"><div><h2>${t("formTitle")}</h2><p>${t("formSub")}</p></div></div>
         <div class="form-grid">
           <div class="field"><label for="department">${t("department")} <span class="required">*</span></label><select id="department" name="department" required><option value="" selected disabled>${t("departmentPlaceholder")}</option>${DEPARTMENTS.map((department) => `<option value="${escapeHTML(department)}">${escapeHTML(departmentLabel(department))}</option>`).join("")}</select></div>
+          <div class="field"><label for="category">${t("categoryLabel")} <span class="required">*</span></label><select id="category" name="category" required><option value="" selected disabled>${t("categoryPlaceholder")}</option>${CATEGORIES.map((cat) => `<option value="${escapeHTML(cat)}">${escapeHTML(categoryLabel(cat))}</option>`).join("")}</select></div>
           <div class="field"><label for="equipment">${t("equipment")} <span class="required">*</span></label><input id="equipment" name="equipment" required placeholder="${t("equipmentPlaceholder")}" /></div>
           <div class="field"><label for="equipment-number">${t("equipmentNumber")} <span class="optional-hint">${t("optional")}</span></label><input id="equipment-number" name="equipmentNumber" placeholder="${t("equipmentNumberPlaceholder")}" /></div>
           <div class="field"><label for="reporter">${t("reporter")} <span class="required">*</span></label><input id="reporter" name="reporter" required autocomplete="name" placeholder="${t("reporterPlaceholder")}" /></div>
           <div class="field"><label for="extension">${t("extension")} <span class="required">*</span></label><input id="extension" name="extension" required inputmode="tel" placeholder="${t("extensionPlaceholder")}" /></div>
           <div class="field field-wide"><label for="description">${t("description")} <span class="required">*</span></label><textarea id="description" name="description" required maxlength="500" placeholder="${t("descriptionPlaceholder")}"></textarea></div>
-          <div class="question-card"><div class="question-title"><span class="field-label">${t("riskQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="risk" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="risk" value="no" required /><span>${t("no")}</span></label></div></div>
+          <div class="question-card"><div class="question-title"><span class="field-label">${t("riskQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="careStopped" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="careStopped" value="no" required /><span>${t("no")}</span></label></div></div>
           <div class="question-card"><div class="question-title"><span class="field-label">${t("replacementQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="replacement" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="replacement" value="no" required /><span>${t("no")}</span></label></div></div>
+          <div class="question-card field-wide"><div class="question-title"><span class="field-label">${t("harmQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="harm" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="harm" value="no" required /><span>${t("no")}</span></label><label class="radio-option"><input type="radio" name="harm" value="unsure" required /><span>${t("unsure")}</span></label></div></div>
+          <div class="question-card"><div class="question-title"><span class="field-label">${t("wrongOutputQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="wrongOutput" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="wrongOutput" value="no" required /><span>${t("no")}</span></label></div></div>
+          <div class="question-card"><div class="question-title"><span class="field-label">${t("hazardQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="hazard" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="hazard" value="no" required /><span>${t("no")}</span></label></div></div>
         </div>
-        <div class="severity-preview" id="severity-preview" aria-live="polite">${icon("shield")}<div class="severity-copy"><strong>${t("priorityWaiting")}</strong><p>${t("priorityWaitingHint")}</p></div></div>
+        <div class="severity-preview three-axis-preview" id="severity-preview" aria-live="polite">
+          <div class="severity-copy"><strong>${t("previewTitle")}</strong><p>${t("previewWaiting")}</p></div>
+        </div>
         <div class="form-actions"><p class="form-caption"><span class="required">*</span> ${t("requiredCaption")}</p><button class="button-primary" type="submit">${t("submit")} ${icon("plus")}</button></div>
       </form>
       <section class="panel list-panel" aria-labelledby="my-reports-title">
@@ -111,11 +131,15 @@
   }
 
   function renderClinicianCard(report) {
+    const eff = effectiveClassification(report, false);
     const latestReply = report.replies?.at(-1);
     return `<article class="report-card">
-      <div class="report-topline"><span class="report-id">${escapeHTML(report.id)}</span>${badge(priorityOf(report))}</div>
+      <div class="report-topline">
+        <span class="report-id">${escapeHTML(report.id)}</span>
+        <div class="badge-group">${safetyBadge(eff.safety)}${opBadge(eff.operational)}${regBadge(eff.regulatoryReview)}</div>
+      </div>
       <h3 class="report-title">${escapeHTML(demoText(report.equipment))}</h3>
-      <div class="report-meta"><span>${escapeHTML(departmentLabel(report.department))}</span><i class="meta-dot"></i><span class="status-badge ${statusClass(report.status)}">${escapeHTML(statusLabel(report.status))}</span><i class="meta-dot"></i><span>${relativeTime(report.createdAt)}</span></div>
+      <div class="report-meta"><span>${escapeHTML(departmentLabel(report.department))}</span><i class="meta-dot"></i><span>${escapeHTML(categoryLabel(report.category))}</span><i class="meta-dot"></i><span class="status-badge ${statusClass(report.status)}">${escapeHTML(statusLabel(report.status))}</span><i class="meta-dot"></i><span>${relativeTime(report.createdAt)}</span></div>
       ${latestReply ? `<div class="reply-preview"><strong>${t("lastReplyFrom", formatDate(latestReply.at))}</strong><p>${escapeHTML(demoText(latestReply.text))}</p></div>` : `<div class="report-meta"><span>${t("awaitingUpdate")}</span></div>`}
     </article>`;
   }
@@ -124,15 +148,39 @@
     return `<div class="empty-state"><span class="empty-symbol">${icon("inbox")}</span><strong>${title}</strong><p>${copy}</p></div>`;
   }
 
+  function readFormClassificationInput(form) {
+    return {
+      category: $("#category", form)?.value || "",
+      careStopped: $('input[name="careStopped"]:checked', form)?.value || "",
+      replacement: $('input[name="replacement"]:checked', form)?.value || "",
+      harm: $('input[name="harm"]:checked', form)?.value || "",
+      wrongOutput: $('input[name="wrongOutput"]:checked', form)?.value || "",
+      hazard: $('input[name="hazard"]:checked', form)?.value || ""
+    };
+  }
+
   function updateSeverityPreview() {
-    const risk = $('input[name="risk"]:checked', app)?.value;
-    const replacement = $('input[name="replacement"]:checked', app)?.value;
+    const form = $("#report-form", app);
     const preview = $("#severity-preview", app);
-    if (!preview) return;
-    const result = classifyLegacy(risk, replacement);
-    const waiting = !risk || !replacement;
-    preview.className = `severity-preview ${waiting ? "" : `severity-${result.key}`}`;
-    preview.innerHTML = `${icon(result.key === "critical" ? "wrench" : "shield")}<div class="severity-copy"><strong>${waiting ? t("priorityWaiting") : t("priorityAuto", t("priority")[result.key])}</strong><p>${t(result.reasonKey)}</p></div>`;
+    if (!form || !preview) return;
+    const input = readFormClassificationInput(form);
+    const ready = Boolean(input.category && input.careStopped && input.replacement && input.harm && input.wrongOutput && input.hazard);
+    if (!ready) {
+      preview.className = "severity-preview three-axis-preview";
+      preview.innerHTML = `<div class="severity-copy"><strong>${t("previewTitle")}</strong><p>${t("previewWaiting")}</p></div>`;
+      return;
+    }
+    const result = classify(input);
+    const tone = result.safety === "high" || result.operational === "critical" ? "severity-critical" : result.safety === "medium" || result.operational === "medium" ? "severity-medium" : "";
+    preview.className = `severity-preview three-axis-preview ${tone}`;
+    preview.innerHTML = `<div class="severity-copy" style="width:100%">
+      <strong>${t("previewTitle")}</strong>
+      <div class="axis-preview-grid">
+        <div class="axis-item">${safetyBadge(result.safety)}<p>${formatReasons(result.reasons.safety)}</p></div>
+        <div class="axis-item">${opBadge(result.operational)}<p>${formatReasons(result.reasons.operational)}</p></div>
+        <div class="axis-item">${result.regulatoryReview ? regBadge(true) : `<span class="status-badge">${escapeHTML(t("regReviewNotNeeded"))}</span>`}<p>${result.regulatoryReview ? formatReasons(result.reasons.regulatory) : escapeHTML(t("regReviewNotNeeded"))}</p></div>
+      </div>
+    </div>`;
   }
 
   function bindForm() {
@@ -156,12 +204,40 @@
       }
       const data = new FormData(form);
       const createdAt = new Date().toISOString();
+      const input = {
+        category: data.get("category"),
+        careStopped: data.get("careStopped"),
+        replacement: data.get("replacement"),
+        harm: data.get("harm"),
+        wrongOutput: data.get("wrongOutput"),
+        hazard: data.get("hazard"),
+        hasOpenAlert: false,
+        failedRequiredTest: false
+      };
       const report = {
-        id: makeReportId(reports), department: data.get("department").trim(), equipment: data.get("equipment").trim(),
-        equipmentNumber: data.get("equipmentNumber").trim(), description: data.get("description").trim(),
-        reporter: data.get("reporter").trim(), extension: data.get("extension").trim(),
-        risk: data.get("risk"), replacement: data.get("replacement"), status: "جديد",
-        createdAt, statusEvents: [{ status: "جديد", at: createdAt }], replies: [], priorityOverride: null
+        id: makeReportId(reports),
+        department: data.get("department").trim(),
+        assetId: null,
+        equipment: data.get("equipment").trim(),
+        equipmentNumber: data.get("equipmentNumber").trim(),
+        category: input.category,
+        description: data.get("description").trim(),
+        reporter: data.get("reporter").trim(),
+        extension: data.get("extension").trim(),
+        careStopped: input.careStopped,
+        replacement: input.replacement,
+        harm: input.harm,
+        wrongOutput: input.wrongOutput,
+        hazard: input.hazard,
+        failedRequiredTest: false,
+        classification: classify(input),
+        overrides: { operational: null, safety: null, regulatoryReview: null },
+        evidence: { ack: false, presentPersons: "", devicePreserved: "" },
+        liaison: { decision: "pending", reason: "", awarenessAt: createdAt, reportedAt: "", ncmdrRef: "", decidedBy: "", decidedAt: "" },
+        status: "جديد",
+        createdAt,
+        statusEvents: [{ status: "جديد", at: createdAt }],
+        replies: []
       };
       reports.unshift(report);
       if (!persistReports()) { reports.shift(); return; }
@@ -172,7 +248,7 @@
   }
 
   function renderEngineering() {
-    const sorted = [...reports].sort((a, b) => PRIORITY_ORDER[priorityOf(a)] - PRIORITY_ORDER[priorityOf(b)] || new Date(a.createdAt) - new Date(b.createdAt));
+    const sorted = [...reports].sort((a, b) => compareEngineeringQueue(a, b));
     const openCount = reports.filter((report) => report.status !== "تم الإصلاح").length;
     const receiveTimes = reports.map((report) => {
       const firstChange = report.statusEvents?.find((event) => event.status !== "جديد");
@@ -204,30 +280,64 @@
       </section>`;
   }
 
+  function renderOverrideAudit(label, ov) {
+    if (!ov) return "";
+    return `<div class="override-audit-line"><strong>${escapeHTML(label)}:</strong> ${escapeHTML(t("overrideAudit", demoText(ov.by), formatDate(ov.at), demoText(ov.reason)))}</div>`;
+  }
+
   function renderEngineeringCard(report) {
-    const automatic = classifyLegacy(report.risk, report.replacement);
+    const eff = effectiveClassification(report, false);
+    const auto = eff.auto;
+    const ov = report.overrides || {};
     const statusHistory = (report.statusEvents || []).map((event) => `${escapeHTML(statusLabel(event.status))} · ${formatDate(event.at)}`).join(t("historySeparator"));
     const replies = report.replies || [];
-    return `<article class="engineering-card" data-report-id="${escapeHTML(report.id)}">
+    const idAttr = escapeHTML(report.id);
+
+    const opSel = ov.operational?.value || "auto";
+    const safSel = ov.safety?.value || "auto";
+    const regSel = ov.regulatoryReview ? String(ov.regulatoryReview.value) : "auto";
+
+    return `<article class="engineering-card" data-report-id="${idAttr}">
       <div class="engineering-card-main">
-        <div class="report-topline"><span class="report-id">${escapeHTML(report.id)}</span>${badge(priorityOf(report))}<span class="status-badge ${statusClass(report.status)}">${escapeHTML(statusLabel(report.status))}</span></div>
-        <div class="engineering-card-title-row"><h3>${escapeHTML(demoText(report.equipment))}</h3><span class="meta-dot"></span><span class="report-meta">${escapeHTML(departmentLabel(report.department))}</span></div>
+        <div class="report-topline">
+          <span class="report-id">${idAttr}</span>
+          <div class="badge-group">${safetyBadge(eff.safety)}${opBadge(eff.operational)}${regBadge(eff.regulatoryReview)}<span class="status-badge ${statusClass(report.status)}">${escapeHTML(statusLabel(report.status))}</span></div>
+        </div>
+        <div class="engineering-card-title-row"><h3>${escapeHTML(demoText(report.equipment))}</h3><span class="meta-dot"></span><span class="report-meta">${escapeHTML(departmentLabel(report.department))}</span><span class="meta-dot"></span><span class="report-meta">${escapeHTML(t("categoryMeta", categoryLabel(report.category)))}</span></div>
         <p class="engineering-description">${escapeHTML(demoText(report.description))}</p>
         <div class="engineering-meta"><span>${t("reporterMeta", escapeHTML(demoText(report.reporter)))}</span><span>${t("extensionMeta", escapeHTML(report.extension))}</span><span>${t("deviceNumberMeta", escapeHTML(report.equipmentNumber || t("unspecified")))}</span><span>${formatDate(report.createdAt)} · ${relativeTime(report.createdAt)}</span></div>
-        <div class="auto-severity" style="margin-top:10px">${t("originalAuto")} ${badge(automatic.key)} <span>— ${escapeHTML(t(automatic.reasonKey))}</span></div>
+        <div class="auto-block">
+          <div class="auto-severity"><strong>${t("originalAuto")}:</strong> ${safetyBadge(auto.safety)} ${opBadge(auto.operational)} ${auto.regulatoryReview ? regBadge(true) : ""}</div>
+          <div class="auto-reasons">${formatReasons(auto.reasons.safety)} · ${formatReasons(auto.reasons.operational)}${auto.reasons.regulatory.length ? ` · ${formatReasons(auto.reasons.regulatory)}` : ""}</div>
+          ${renderOverrideAudit(t("axisSafety"), ov.safety)}
+          ${renderOverrideAudit(t("axisOperational"), ov.operational)}
+          ${renderOverrideAudit(t("axisRegulatory"), ov.regulatoryReview)}
+        </div>
         ${replies.length ? `<div class="reply-preview"><strong>${t("lastUpdate", formatDate(replies.at(-1).at))}</strong><p>${escapeHTML(demoText(replies.at(-1).text))}</p></div>` : ""}
         <div class="history-note"><strong>${t("statusHistory")}</strong> ${statusHistory}</div>
       </div>
       <div class="engineering-side">
-        <div><label class="control-label" for="severity-${escapeHTML(report.id)}">${t("overrideLabel")}</label><div class="severity-control"><select class="severity-select" id="severity-${escapeHTML(report.id)}" data-action="severity" aria-label="${t("overrideAria", escapeHTML(report.id))}"><option value="auto" ${!report.priorityOverride ? "selected" : ""}>${t("autoOption", t("priority")[automatic.key])}</option><option value="critical" ${report.priorityOverride === "critical" ? "selected" : ""}>${t("priority").critical}</option><option value="medium" ${report.priorityOverride === "medium" ? "selected" : ""}>${t("priority").medium}</option><option value="low" ${report.priorityOverride === "low" ? "selected" : ""}>${t("priority").low}</option></select></div></div>
-        <div><label class="control-label" for="status-${escapeHTML(report.id)}">${t("statusLabel")}</label><select class="severity-select status-select" id="status-${escapeHTML(report.id)}" data-action="status" aria-label="${t("statusAria", escapeHTML(report.id))}">${STATUSES.map((status) => `<option value="${escapeHTML(status)}" ${report.status === status ? "selected" : ""}>${escapeHTML(statusLabel(status))}</option>`).join("")}</select></div>
-        <form class="reply-row" data-action="reply"><label class="sr-only" for="reply-${escapeHTML(report.id)}">${t("replyLabel")}</label><input id="reply-${escapeHTML(report.id)}" class="reply-input" name="reply" maxlength="300" placeholder="${t("replyPlaceholder")}" required /><button type="submit" class="button-secondary">${t("add")}</button></form>
+        <div>
+          <label class="control-label" for="status-${idAttr}">${t("statusLabel")}</label>
+          <select class="severity-select status-select" id="status-${idAttr}" data-action="status" aria-label="${t("statusAria", idAttr)}">${STATUSES.map((status) => `<option value="${escapeHTML(status)}" ${report.status === status ? "selected" : ""}>${escapeHTML(statusLabel(status))}</option>`).join("")}</select>
+        </div>
+        <label class="check-row"><input type="checkbox" data-action="failed-test" ${report.failedRequiredTest ? "checked" : ""} /><span>${t("failedTestLabel")}</span></label>
+        <form class="override-form" data-action="override">
+          <span class="control-label">${t("overrideSectionTitle")}</span>
+          <div class="override-grid">
+            <label class="mini-field"><span>${t("overrideSafety")}</span><select class="severity-select" name="safety"><option value="auto" ${safSel === "auto" ? "selected" : ""}>${t("autoOption", t("safety")[auto.safety])}</option><option value="high" ${safSel === "high" ? "selected" : ""}>${t("safety").high}</option><option value="medium" ${safSel === "medium" ? "selected" : ""}>${t("safety").medium}</option><option value="low" ${safSel === "low" ? "selected" : ""}>${t("safety").low}</option></select></label>
+            <label class="mini-field"><span>${t("overrideOperational")}</span><select class="severity-select" name="operational"><option value="auto" ${opSel === "auto" ? "selected" : ""}>${t("autoOption", t("priority")[auto.operational])}</option><option value="critical" ${opSel === "critical" ? "selected" : ""}>${t("priority").critical}</option><option value="medium" ${opSel === "medium" ? "selected" : ""}>${t("priority").medium}</option><option value="low" ${opSel === "low" ? "selected" : ""}>${t("priority").low}</option></select></label>
+            <label class="mini-field"><span>${t("overrideRegulatory")}</span><select class="severity-select" name="regulatoryReview"><option value="auto" ${regSel === "auto" ? "selected" : ""}>${t("autoOption", auto.regulatoryReview ? t("regOptionTrue") : t("regOptionFalse"))}</option><option value="true" ${regSel === "true" ? "selected" : ""}>${t("regOptionTrue")}</option><option value="false" ${regSel === "false" ? "selected" : ""}>${t("regOptionFalse")}</option></select></label>
+          </div>
+          <input class="reply-input" name="by" placeholder="${t("overrideByPlaceholder")}" aria-label="${t("overrideByLabel")}" />
+          <input class="reply-input" name="reason" placeholder="${t("overrideReasonPlaceholder")}" aria-label="${t("overrideReasonLabel")}" />
+          <div class="override-actions"><button type="submit" class="button-secondary">${t("overrideSaveBtn")}</button><button type="button" class="button-quiet" data-action="reset-override">${t("overrideResetBtn")}</button></div>
+        </form>
+        <form class="reply-row" data-action="reply"><label class="sr-only" for="reply-${idAttr}">${t("replyLabel")}</label><input id="reply-${idAttr}" class="reply-input" name="reply" maxlength="300" placeholder="${t("replyPlaceholder")}" required /><button type="submit" class="button-secondary">${t("add")}</button></form>
       </div>
     </article>`;
   }
 
-  // Bind listeners to the rendered view container rather than #app-main so handlers
-  // are automatically discarded on re-render and never leak across role switches.
   function bindEngineering() {
     const view = $("#engineering-view", app);
     if (!view) return;
@@ -235,6 +345,7 @@
     $("#department-filter", view).addEventListener("change", (event) => { currentFilters.department = event.target.value; render(); });
     view.addEventListener("change", handleEngineeringChange);
     view.addEventListener("submit", handleEngineeringSubmit);
+    view.addEventListener("click", handleEngineeringClick);
   }
 
   function findReportFrom(node) {
@@ -255,13 +366,57 @@
       toast(t("statusUpdated", statusLabel(report.status)));
       return;
     }
-    if (control.dataset.action !== "severity") return;
-    report.priorityOverride = control.value === "auto" ? null : control.value;
+    if (control.dataset.action === "failed-test") {
+      report.failedRequiredTest = Boolean(control.checked);
+      commit();
+      toast(t("failedTestSaved"));
+    }
+  }
+
+  function handleEngineeringClick(event) {
+    const btn = event.target.closest('[data-action="reset-override"]');
+    if (!btn) return;
+    const report = findReportFrom(btn);
+    if (!report) return;
+    report.overrides = { operational: null, safety: null, regulatoryReview: null };
     commit();
-    toast(report.priorityOverride ? t("overrideSaved") : t("overrideCleared"));
+    toast(t("overrideCleared"));
   }
 
   function handleEngineeringSubmit(event) {
+    const overrideForm = event.target.closest('form[data-action="override"]');
+    if (overrideForm) {
+      event.preventDefault();
+      const report = findReportFrom(overrideForm);
+      if (!report) return;
+      const safetyVal = overrideForm.elements.safety.value;
+      const opVal = overrideForm.elements.operational.value;
+      const regVal = overrideForm.elements.regulatoryReview.value;
+      const by = overrideForm.elements.by.value.trim();
+      const reason = overrideForm.elements.reason.value.trim();
+      const anyCustom = safetyVal !== "auto" || opVal !== "auto" || regVal !== "auto";
+      if (!anyCustom) {
+        report.overrides = { operational: null, safety: null, regulatoryReview: null };
+        commit();
+        toast(t("overrideCleared"));
+        return;
+      }
+      if (!by || !reason) {
+        toast(t("overrideNeedReason"), "error");
+        (!by ? overrideForm.elements.by : overrideForm.elements.reason).focus();
+        return;
+      }
+      const at = new Date().toISOString();
+      report.overrides = {
+        safety: safetyVal === "auto" ? null : { value: safetyVal, by, at, reason },
+        operational: opVal === "auto" ? null : { value: opVal, by, at, reason },
+        regulatoryReview: regVal === "auto" ? null : { value: regVal === "true", by, at, reason }
+      };
+      commit();
+      toast(t("overrideSaved"));
+      return;
+    }
+
     const form = event.target.closest('form[data-action="reply"]');
     if (!form) return;
     event.preventDefault();
