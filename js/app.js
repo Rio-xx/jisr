@@ -1220,6 +1220,12 @@
     render();
   });
 
+  $("#reset-demo").addEventListener("click", () => {
+    if (!window.confirm(t("resetDemoConfirm"))) return;
+    if (!Jisr.store.resetDemoData()) { toast(t("resetDemoFailed"), "error"); return; }
+    window.location.reload();
+  });
+
   applyLanguage();
   render();
 })();

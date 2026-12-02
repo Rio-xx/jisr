@@ -84,7 +84,7 @@
       brandName: "جسر", brandLabel: "جسر، الصفحة الرئيسية", brandTagline: "بلاغات الأجهزة الطبية",
       roleGroup: "اختيار نوع المستخدم", roleClinician: "ممارس صحي", roleEngineering: "هندسة طبية", roleLiaison: "ضابط اتصال NCMDR",
       langToggle: "English", langToggleLabel: "Switch to English",
-      footerTagline: "جسر — حين يتوقف الجهاز، يبدأ التواصل.", footerStorage: "بيانات محفوظة على هذا الجهاز فقط",
+      footerTagline: "جسر — حين يتوقف الجهاز، يبدأ التواصل.", footerStorage: "بيانات محفوظة على هذا الجهاز فقط", resetDemo: "إعادة تعيين بيانات العرض", resetDemoConfirm: "سيتم حذف كل البلاغات والتعديلات المحفوظة على هذا الجهاز واستعادة بيانات العرض التجريبية. هل تريد المتابعة؟", resetDemoFailed: "تعذرت إعادة تعيين البيانات على هذا الجهاز.",
       priority: { critical: "حرج", medium: "متوسط", low: "منخفض" },
       safety: { high: "عالية", medium: "متوسطة", low: "منخفضة" },
       category: {
@@ -290,7 +290,7 @@
       brandName: "Jisr", brandLabel: "Jisr, home", brandTagline: "Medical equipment reports",
       roleGroup: "Choose user type", roleClinician: "Practitioner", roleEngineering: "Biomedical Eng.", roleLiaison: "NCMDR Liaison",
       langToggle: "عربي", langToggleLabel: "التبديل إلى العربية",
-      footerTagline: "Jisr — when a device stops, communication starts.", footerStorage: "Data is stored on this device only",
+      footerTagline: "Jisr — when a device stops, communication starts.", footerStorage: "Data is stored on this device only", resetDemo: "Reset demo data", resetDemoConfirm: "All reports and changes saved on this device will be deleted and the demo data restored. Continue?", resetDemoFailed: "Could not reset the data on this device.",
       priority: { critical: "Critical", medium: "Medium", low: "Low" },
       safety: { high: "High", medium: "Medium", low: "Low" },
       category: {

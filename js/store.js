@@ -6,6 +6,7 @@
   const REPORTS_KEY = "jisr.reports.v2";
   const ASSETS_KEY = "jisr.assets.v1";
   const ALERTS_KEY = "jisr.alerts.v1";
+  const V1_DEMO_IDS = ["JSR-260401", "JSR-260402", "JSR-260403", "JSR-260404", "JSR-260405", "JSR-260406"];
 
   function getAssets() {
     try {
@@ -431,7 +432,10 @@
       if (savedV1) {
         const parsedV1 = JSON.parse(savedV1);
         if (Array.isArray(parsedV1)) {
-          const migrated = parsedV1.map(migrateV1Report);
+          // v1 demo reports are replaced by the v2 demo set so the new demo cases are visible;
+          // reports users wrote themselves are migrated and kept.
+          const userReports = parsedV1.filter((report) => !V1_DEMO_IDS.includes(report.id)).map(migrateV1Report);
+          const migrated = [...userReports, ...seedReports()];
           saveReports(migrated);
           return migrated;
         }
@@ -443,6 +447,18 @@
     } catch (error) {
       console.error(Jisr.t("readFailed"), error);
       return seedReports();
+    }
+  }
+
+  // Restores the demo reports, assets and alerts; jisr.reports.v1 is left untouched.
+  function resetDemoData() {
+    try {
+      localStorage.removeItem(ASSETS_KEY);
+      localStorage.removeItem(ALERTS_KEY);
+      return saveReports(seedReports());
+    } catch (error) {
+      console.error(error);
+      return false;
     }
   }
 
@@ -466,6 +482,7 @@
     migrateV1Report,
     getReports,
     saveReports,
+    resetDemoData,
     makeReportId
   };
 })();
