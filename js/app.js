@@ -154,6 +154,35 @@
         <div class="severity-preview three-axis-preview" id="severity-preview" aria-live="polite">
           <div class="severity-copy"><strong>${t("previewTitle")}</strong><p>${t("previewWaiting")}</p></div>
         </div>
+        <section class="evidence-box is-hidden" id="evidence-guidance" aria-labelledby="evidence-title">
+          <h3 id="evidence-title">${t("evidenceTitle")}</h3>
+          <ol class="evidence-steps">
+            <li>${t("evidenceStep1")}</li>
+            <li>${t("evidenceStep2")}</li>
+            <li>${t("evidenceStep3")}</li>
+            <li>${t("evidenceStep4")}</li>
+            <li>${t("evidenceStep5")}</li>
+          </ol>
+          <label class="check-row evidence-ack-row">
+            <input type="checkbox" id="evidence-ack" name="evidenceAck" />
+            <span>${t("evidenceAckLabel")} <span class="required">*</span></span>
+          </label>
+          <div class="form-grid" style="margin-top:10px">
+            <div class="field">
+              <label for="present-persons">${t("evidencePresentLabel")} <span class="optional-hint">${t("optional")}</span></label>
+              <input id="present-persons" name="presentPersons" placeholder="${t("evidencePresentPlaceholder")}" />
+            </div>
+            <div class="field">
+              <label for="device-preserved">${t("evidencePreservedLabel")} <span class="optional-hint">${t("optional")}</span></label>
+              <select id="device-preserved" name="devicePreserved">
+                <option value="">${t("evidencePreservedPlaceholder")}</option>
+                <option value="yes">${t("yes")}</option>
+                <option value="no">${t("no")}</option>
+                <option value="not_applicable">${t("notApplicable")}</option>
+              </select>
+            </div>
+          </div>
+        </section>
         <div class="form-actions"><p class="form-caption"><span class="required">*</span> ${t("requiredCaption")}</p><button class="button-primary" type="submit">${t("submit")} ${icon("plus")}</button></div>
       </form>
       <section class="panel list-panel" aria-labelledby="my-reports-title">
@@ -196,11 +225,37 @@
     };
   }
 
+  function needsEvidenceGuidance(input) {
+    if (!input) return false;
+    if (input.harm === "yes" || input.harm === "unsure") return true;
+    const partial = classify({
+      category: input.category || "other",
+      careStopped: input.careStopped || "no",
+      replacement: input.replacement || "yes",
+      harm: input.harm || "no",
+      wrongOutput: input.wrongOutput || "no",
+      hazard: input.hazard || "no",
+      hasOpenAlert: Boolean(input.hasOpenAlert)
+    });
+    return partial.safety === "high";
+  }
+
+  function updateEvidenceVisibility(form, input) {
+    const box = $("#evidence-guidance", form);
+    const ack = $("#evidence-ack", form);
+    if (!box || !ack) return;
+    const show = needsEvidenceGuidance(input);
+    box.classList.toggle("is-hidden", !show);
+    ack.required = show;
+    if (!show) ack.checked = false;
+  }
+
   function updateSeverityPreview() {
     const form = $("#report-form", app);
     const preview = $("#severity-preview", app);
     if (!form || !preview) return;
     const input = readFormClassificationInput(form);
+    updateEvidenceVisibility(form, input);
     const ready = Boolean(input.category && input.careStopped && input.replacement && input.harm && input.wrongOutput && input.hazard);
     if (!ready) {
       preview.className = "severity-preview three-axis-preview";
@@ -314,6 +369,13 @@
         hasOpenAlert: Boolean(chosenAsset && hasOpenAlertForAsset(chosenAsset.assetId, alerts, assets)),
         failedRequiredTest: false
       };
+      const requireEvidence = needsEvidenceGuidance(input);
+      const evidenceAck = Boolean($("#evidence-ack", form)?.checked);
+      if (requireEvidence && !evidenceAck) {
+        toast(t("evidenceAckRequired"), "error");
+        $("#evidence-ack", form)?.focus();
+        return;
+      }
       const report = {
         id: makeReportId(reports),
         department: data.get("department").trim(),
@@ -332,7 +394,11 @@
         failedRequiredTest: false,
         classification: classify(input),
         overrides: { operational: null, safety: null, regulatoryReview: null },
-        evidence: { ack: false, presentPersons: "", devicePreserved: "" },
+        evidence: {
+          ack: requireEvidence ? evidenceAck : false,
+          presentPersons: requireEvidence ? (data.get("presentPersons") || "").trim() : "",
+          devicePreserved: requireEvidence ? (data.get("devicePreserved") || "") : ""
+        },
         liaison: { decision: "pending", reason: "", awarenessAt: createdAt, reportedAt: "", ncmdrRef: "", decidedBy: "", decidedAt: "" },
         status: "جديد",
         createdAt,
@@ -391,6 +457,23 @@
     return `<div class="override-audit-line"><strong>${escapeHTML(label)}:</strong> ${escapeHTML(t("overrideAudit", demoText(ov.by), formatDate(ov.at), demoText(ov.reason)))}</div>`;
   }
 
+  function renderEvidenceSummary(evidence) {
+    if (!evidence || (!evidence.ack && !evidence.presentPersons && !evidence.devicePreserved)) return "";
+    const preservedLabel = evidence.devicePreserved === "yes"
+      ? t("yes")
+      : evidence.devicePreserved === "no"
+        ? t("no")
+        : evidence.devicePreserved === "not_applicable"
+          ? t("notApplicable")
+          : t("unspecified");
+    return `<div class="evidence-summary">
+      <strong>${t("evidenceSectionEng")}:</strong>
+      <span>${evidence.ack ? t("evidenceAckedTag") : ""}</span>
+      ${evidence.devicePreserved ? `<span> · ${t("evidencePreservedLabel")} ${escapeHTML(preservedLabel)}</span>` : ""}
+      ${evidence.presentPersons ? `<span> · ${t("evidencePresentLabel")}: ${escapeHTML(evidence.presentPersons)}</span>` : ""}
+    </div>`;
+  }
+
   function renderEngineeringCard(report) {
     const eff = effectiveClassification(report, reportHasOpenAlert(report));
     const auto = eff.auto;
@@ -420,6 +503,7 @@
           ${renderOverrideAudit(t("axisOperational"), ov.operational)}
           ${renderOverrideAudit(t("axisRegulatory"), ov.regulatoryReview)}
         </div>
+        ${renderEvidenceSummary(report.evidence)}
         ${replies.length ? `<div class="reply-preview"><strong>${t("lastUpdate", formatDate(replies.at(-1).at))}</strong><p>${escapeHTML(demoText(replies.at(-1).text))}</p></div>` : ""}
         <div class="history-note"><strong>${t("statusHistory")}</strong> ${statusHistory}</div>
       </div>

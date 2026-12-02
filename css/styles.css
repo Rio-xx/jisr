@@ -194,6 +194,11 @@ h1, h2, h3, p { margin-top: 0; }
 .match-level-pill.serial { color: var(--red); background: var(--red-soft); }
 .match-level-pill.model { color: var(--amber); background: var(--amber-soft); }
 .zero-match-warning { margin: 7px 0 0; padding: 8px 10px; border-radius: 7px; border: 1px solid #ead9b6; background: var(--amber-soft); color: #7a5214; font-weight: 600; line-height: 1.5; }
+.evidence-box { margin-top: 14px; padding: 14px 16px; border: 1px solid #f0c6be; border-radius: 12px; background: #fff7f5; }
+.evidence-box h3 { margin: 0 0 8px; color: #963532; font-size: 13px; }
+.evidence-steps { margin: 0 0 11px; padding-inline-start: 20px; color: #4f2f2e; font-size: 12px; line-height: 1.7; }
+.evidence-ack-row { background: white; border-color: #eabcb4; }
+.evidence-summary { margin-top: 9px; padding: 8px 10px; border-radius: 8px; border: 1px solid #e7d5d1; background: #fff9f8; color: #5b3836; font-size: 11px; line-height: 1.55; }
 .workspace-panel { overflow: hidden; }
 .workspace-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 17px 21px; border-bottom: 1px solid var(--line); }
 .workspace-toolbar h2 { margin: 0; font-size: 16px; }

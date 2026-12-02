@@ -258,7 +258,22 @@
       alertClosed: "تم توثيق رد المنشأة وإغلاق الإنذار.",
       alertReopened: "تمت إعادة فتح الإنذار.",
       alertResponseSummary: (res, by, date) => `الرد الموثّق: ${res} · بواسطة ${by} (${date})`,
-      openAlertAssetBadge: "إنذار سلامة مفتوح على هذا الجهاز"
+      openAlertAssetBadge: "إنذار سلامة مفتوح على هذا الجهاز",
+      // Evidence-preservation guidance
+      evidenceTitle: "إرشاد حفظ الأدلة بعد الحادثة (وفق متطلبات الهيئة)",
+      evidenceStep1: "سلامة المريض والعاملين أولاً.",
+      evidenceStep2: "لا تحرّك الجهاز أو ملحقاته إلا إذا شكّل خطراً.",
+      evidenceStep3: "لا تغيّر إعدادات الجهاز.",
+      evidenceStep4: "لا تتخلص من الأنابيب أو الأسلاك أو الملحقات المرتبطة.",
+      evidenceStep5: "وثّق الحاضرين وما حدث.",
+      evidenceAckLabel: "قرأت الإرشاد",
+      evidenceAckRequired: "يجب تحديد «قرأت الإرشاد» قبل إرسال بلاغ عالي الخطورة أو محتمل الأذى.",
+      evidencePresentLabel: "الحاضرون وقت الحادثة",
+      evidencePresentPlaceholder: "الأسماء أو الأدوار الوظيفية للحاضرين (دون بيانات مرضى)...",
+      evidencePreservedLabel: "هل تم حفظ الجهاز وملحقاته كما هي؟",
+      evidencePreservedPlaceholder: "اختر حالة الحفظ (اختياري)",
+      evidenceSectionEng: "توثيق حفظ الأدلة",
+      evidenceAckedTag: "تم الإقرار بقراءة الإرشاد"
     },
     en: {
       locale: "en-GB",
@@ -440,7 +455,22 @@
       alertClosed: "Facility response documented and alert closed.",
       alertReopened: "Safety alert reopened.",
       alertResponseSummary: (res, by, date) => `Documented response: ${res} · by ${by} (${date})`,
-      openAlertAssetBadge: "Open safety alert on this device"
+      openAlertAssetBadge: "Open safety alert on this device",
+      // Evidence-preservation guidance
+      evidenceTitle: "Post-incident evidence-preservation guidance (SFDA)",
+      evidenceStep1: "Patient and staff safety comes first.",
+      evidenceStep2: "Do not move the device or its accessories unless it poses a hazard.",
+      evidenceStep3: "Do not change device settings.",
+      evidenceStep4: "Do not discard tubing, cables, or associated accessories.",
+      evidenceStep5: "Document who was present and what happened.",
+      evidenceAckLabel: "I have read the guidance",
+      evidenceAckRequired: "You must tick \"I have read the guidance\" before submitting a high-safety or possible-harm report.",
+      evidencePresentLabel: "Persons present at the incident",
+      evidencePresentPlaceholder: "Names or roles of staff present (no patient data)...",
+      evidencePreservedLabel: "Was the device and its accessories preserved as-is?",
+      evidencePreservedPlaceholder: "Select preservation status (optional)",
+      evidenceSectionEng: "Evidence preservation",
+      evidenceAckedTag: "Guidance acknowledged"
     }
   };
 
