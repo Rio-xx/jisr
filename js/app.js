@@ -11,6 +11,8 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const app = $("#app-main");
   let activeRole = "clinician";
+  let liaisonTab = "pending";
+  let preparedReportId = null;
   let currentFilters = { status: "", department: "" };
   let assets = getAssets();
   let reports = getReports();
@@ -95,11 +97,14 @@
 
   function render() {
     app.classList.remove("page-enter");
-    app.innerHTML = activeRole === "clinician" ? renderClinician() : renderEngineering();
+    if (activeRole === "clinician") app.innerHTML = renderClinician();
+    else if (activeRole === "engineering") app.innerHTML = renderEngineering();
+    else app.innerHTML = renderLiaison();
     void app.offsetWidth;
     app.classList.add("page-enter");
     if (activeRole === "clinician") bindForm();
-    else bindEngineering();
+    else if (activeRole === "engineering") bindEngineering();
+    else bindLiaison();
   }
 
   function renderClinician() {
@@ -509,6 +514,313 @@
     report.replies.push({ text, at: new Date().toISOString() });
     commit();
     toast(t("replyAdded"));
+  }
+
+  function toDateInputValue(iso) {
+    if (!iso) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toISOString().slice(0, 10);
+  }
+
+  function daysElapsedSince(dateStr) {
+    if (!dateStr) return 0;
+    const parsed = new Date(dateStr);
+    if (Number.isNaN(parsed.getTime())) return 0;
+    return Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 86400000));
+  }
+
+  function yesNoBilingual(val) {
+    if (val === "yes") return "نعم / Yes";
+    if (val === "no") return "لا / No";
+    if (val === "unsure") return "غير متأكد / Unsure";
+    if (val === "not_applicable") return "لا ينطبق / Not applicable";
+    return "غير محدد / Unspecified";
+  }
+
+  function buildPreparedReportText(report) {
+    const asset = getAssetById(assets, report.assetId);
+    const eff = effectiveClassification(report, false);
+    const liaison = report.liaison || {};
+    const awareness = liaison.awarenessAt || report.createdAt;
+    const elapsed = daysElapsedSince(awareness);
+    const deptEn = Jisr.i18n.DEPARTMENT_EN[report.department] || report.department;
+    const catAr = Jisr.I18N.ar.category[report.category] || report.category;
+    const catEn = Jisr.I18N.en.category[report.category] || report.category;
+    const ev = report.evidence || {};
+
+    const lines = [
+      "=== جسر — مسودة بلاغ حوادث الأجهزة الطبية (NCMDR) / Jisr — Medical Device Incident Report Draft ===",
+      `رقم البلاغ الداخلي / Internal Report ID: ${report.id}`,
+      `القسم / Department: ${report.department} / ${deptEn}`,
+      "",
+      "--- بيانات الجهاز / Device Details ---",
+      `معرّف الأصل / Asset ID: ${asset ? asset.assetId : (report.equipmentNumber || "غير محدد / Unspecified")}`,
+      `اسم الجهاز / Device Name: ${asset ? `${asset.nameAr} / ${asset.nameEn}` : report.equipment}`,
+      `الفئة / Category: ${catAr} / ${catEn}`,
+      `الشركة المصنّعة / Manufacturer: ${asset ? asset.manufacturer : "غير محدد / Unspecified"}`,
+      `الطراز / Model: ${asset ? asset.model : "غير محدد / Unspecified"}`,
+      `الرقم التسلسلي / Serial Number: ${asset ? asset.serial : "غير محدد / Unspecified"}`,
+      "",
+      "--- التواريخ والمهل / Dates & Timelines ---",
+      `تاريخ إنشاء البلاغ / Report Created: ${report.createdAt || "—"}`,
+      `تاريخ العلم بالحادثة / Date of Awareness: ${toDateInputValue(awareness) || "—"} (${elapsed} يوم / days elapsed)`,
+      `تاريخ الإبلاغ للهيئة / Date Reported to SFDA: ${liaison.reportedAt || "—"}`,
+      `رقم مرجع NCMDR / NCMDR Reference: ${liaison.ncmdrRef || "—"}`,
+      "ملاحظة مرجعية / Reference Note: مهل استرشادية وفق MDS-REQ 11 (2 / 10 / 30 يوماً حسب الخطورة) — تحقق من النص الرسمي | Indicative timelines per MDS-REQ 11 (2 / 10 / 30 days by severity) — verify against official text.",
+      "",
+      "--- وصف الحادثة والتقييم / Incident Description & Assessment ---",
+      `وصف العطل / Description: ${report.description}`,
+      `توقف الرعاية أو خطر السلامة / Care Stopped or Safety at Risk: ${yesNoBilingual(report.careStopped)}`,
+      `توفر جهاز بديل / Replacement Available: ${yesNoBilingual(report.replacement)}`,
+      `أذى مريض أو موظف / Patient or Staff Harm: ${yesNoBilingual(report.harm)}`,
+      `نتائج أو جرعات غير صحيحة / Wrong Results or Doses: ${yesNoBilingual(report.wrongOutput)}`,
+      `خطر كهربائي أو حريق أو تلوث / Electrical, Fire, or Contamination Hazard: ${yesNoBilingual(report.hazard)}`,
+      `فشل الجهاز في اختبار مطلوب / Failed Required Test: ${report.failedRequiredTest ? "نعم / Yes" : "لا / No"}`,
+      `التصنيف الفعلي / Effective Classification: Safety=${eff.safety} | Operational=${eff.operational} | RegulatoryReview=${eff.regulatoryReview}`,
+      "",
+      "--- حفظ الأدلة / Evidence Preservation ---",
+      `الإقرار بقراءة الإرشاد / Guidance Acknowledged: ${ev.ack ? "نعم / Yes" : "لا / No"}`,
+      `حفظ الجهاز وملحقاته / Device Preserved: ${yesNoBilingual(ev.devicePreserved)}`,
+      `الحاضرون / Present Persons: ${ev.presentPersons || "غير محدد / Unspecified"}`,
+      "",
+      "--- الإجراءات المتخذة / Actions Taken ---",
+      "سجل الحالات / Status History:"
+    ];
+
+    (report.statusEvents || []).forEach((item) => {
+      const enStatus = Jisr.i18n.STATUS_EN[item.status] || item.status;
+      lines.push(`  - ${item.status} / ${enStatus} @ ${item.at}`);
+    });
+
+    lines.push("ملاحظات وردود الهندسة / Engineering Notes & Replies:");
+    if (report.replies && report.replies.length) {
+      report.replies.forEach((reply) => {
+        lines.push(`  - [${reply.at}] ${reply.text}`);
+      });
+    } else {
+      lines.push("  - لا توجد ردود مسجلة / No replies logged");
+    }
+
+    lines.push(
+      "",
+      "--- قرار ضابط الاتصال / Liaison Officer Decision ---",
+      `القرار / Decision: ${Jisr.I18N.ar.liaisonDecision[liaison.decision || "pending"]} / ${Jisr.I18N.en.liaisonDecision[liaison.decision || "pending"]}`,
+      `سبب القرار / Rationale: ${liaison.reason || "—"}`,
+      `ضابط الاتصال / Decided By: ${liaison.decidedBy || "—"}`,
+      `وقت القرار / Decided At: ${liaison.decidedAt || "—"}`,
+      "",
+      "تنبيه / Disclaimer: يجهّز هذا النص للمراجعة فقط ولا يُرسل إلى الهيئة العامة للغذاء والدواء (SFDA). | Prepared for review only; does not submit to SFDA."
+    );
+    return lines.join("\n");
+  }
+
+  function renderLiaison() {
+    const flaggedPending = reports
+      .filter((report) => effectiveClassification(report, false).regulatoryReview && (!report.liaison || report.liaison.decision === "pending"))
+      .sort((a, b) => compareEngineeringQueue(a, b));
+    const decided = reports
+      .filter((report) => report.liaison && (report.liaison.decision === "report" || report.liaison.decision === "no_report"))
+      .sort((a, b) => new Date(b.liaison.decidedAt || b.createdAt) - new Date(a.liaison.decidedAt || a.createdAt));
+
+    const activeList = liaisonTab === "decided" ? decided : flaggedPending;
+    const preparedReport = preparedReportId ? reports.find((r) => r.id === preparedReportId) : null;
+
+    return `<section class="page-head engineering-head">
+      <div><h1>${t("liaisonHeading")}</h1><p class="subhead">${t("liaisonSub")}</p></div>
+      <div class="head-note">${icon("shield")}<span>${t("liaisonNote")}</span></div>
+    </section>
+    <section class="liaison-layout" id="liaison-view">
+      <div class="mds-banner" role="note">
+        ${icon("clock")}
+        <span>${t("mdsReq11Note")}</span>
+      </div>
+      ${preparedReport ? `<section class="panel draft-panel" aria-labelledby="draft-panel-title">
+        <div class="draft-head">
+          <div><h2 id="draft-panel-title">${t("liaisonDraftTitle")}</h2><p class="report-id">${escapeHTML(preparedReport.id)}</p></div>
+          <div class="draft-actions">
+            <button type="button" class="button-primary" data-action="copy-draft">${t("liaisonCopyBtn")}</button>
+            <button type="button" class="button-secondary" data-action="close-draft">${t("liaisonCloseDraftBtn")}</button>
+          </div>
+        </div>
+        <textarea id="prepared-draft-text" class="draft-textarea" readonly rows="16" aria-label="${t("liaisonDraftTitle")}">${escapeHTML(buildPreparedReportText(preparedReport))}</textarea>
+      </section>` : ""}
+      <section class="panel workspace-panel">
+        <div class="workspace-toolbar">
+          <div class="tab-bar" role="tablist" aria-label="${t("liaisonHeading")}">
+            <button type="button" class="tab-button ${liaisonTab === "pending" ? "is-active" : ""}" role="tab" aria-selected="${liaisonTab === "pending"}" data-action="liaison-tab" data-tab="pending">${t("liaisonTabPending", flaggedPending.length)}</button>
+            <button type="button" class="tab-button ${liaisonTab === "decided" ? "is-active" : ""}" role="tab" aria-selected="${liaisonTab === "decided"}" data-action="liaison-tab" data-tab="decided">${t("liaisonTabDecided", decided.length)}</button>
+          </div>
+        </div>
+        <div class="engineering-list">
+          ${activeList.length
+            ? activeList.map(renderLiaisonCard).join("")
+            : emptyState(
+                liaisonTab === "decided" ? t("liaisonNoDecidedTitle") : t("liaisonNoPendingTitle"),
+                liaisonTab === "decided" ? t("liaisonNoDecidedCopy") : t("liaisonNoPendingCopy")
+              )}
+        </div>
+      </section>
+    </section>`;
+  }
+
+  function renderLiaisonCard(report) {
+    const eff = effectiveClassification(report, false);
+    const asset = getAssetById(assets, report.assetId);
+    const liaison = report.liaison || { decision: "pending", reason: "", awarenessAt: report.createdAt, reportedAt: "", ncmdrRef: "", decidedBy: "", decidedAt: "" };
+    const awarenessVal = toDateInputValue(liaison.awarenessAt || report.createdAt);
+    const elapsed = daysElapsedSince(liaison.awarenessAt || report.createdAt);
+    const idAttr = escapeHTML(report.id);
+    const decisionBadgeCls = liaison.decision === "report" ? "critical" : liaison.decision === "no_report" ? "low" : "medium";
+
+    return `<article class="engineering-card liaison-card" data-report-id="${idAttr}">
+      <div class="engineering-card-main">
+        <div class="report-topline">
+          <span class="report-id">${idAttr}</span>
+          <div class="badge-group">
+            ${safetyBadge(eff.safety)}
+            ${opBadge(eff.operational)}
+            <span class="severity-badge ${decisionBadgeCls}">${escapeHTML(t("liaisonDecision")[liaison.decision || "pending"])}</span>
+          </div>
+        </div>
+        <div class="engineering-card-title-row">
+          <h3>${escapeHTML(reportDeviceTitle(report))}</h3>
+          <span class="meta-dot"></span>
+          <span class="report-meta">${escapeHTML(departmentLabel(report.department))}</span>
+          <span class="meta-dot"></span>
+          <span class="report-meta">${escapeHTML(t("categoryMeta", categoryLabel(report.category)))}</span>
+        </div>
+        <p class="engineering-description">${escapeHTML(demoText(report.description))}</p>
+        <div class="engineering-meta">
+          <span>${asset ? escapeHTML(t("assetMeta", asset)) : t("deviceNumberMeta", escapeHTML(report.equipmentNumber || t("unspecified")))}</span>
+          <span>${formatDate(report.createdAt)}</span>
+        </div>
+        <div class="elapsed-box">
+          <strong>${t("daysSinceAwareness", elapsed)}</strong>
+          <span>${t("mdsReq11Note")}</span>
+        </div>
+        ${eff.auto.reasons.regulatory.length ? `<div class="auto-reasons" style="margin-top:8px">${formatReasons(eff.auto.reasons.regulatory)}</div>` : ""}
+        ${liaison.decidedAt ? `<div class="history-note"><strong>${escapeHTML(t("decidedMeta", liaison.decidedBy, formatDate(liaison.decidedAt)))}</strong>${liaison.reason ? ` — ${escapeHTML(liaison.reason)}` : ""}</div>` : ""}
+        <div style="margin-top:12px">
+          <button type="button" class="button-secondary" data-action="prepare-report">${t("liaisonPrepareBtn")}</button>
+        </div>
+      </div>
+      <div class="engineering-side">
+        <form class="liaison-form" data-action="liaison-decision">
+          <label class="mini-field">
+            <span>${t("liaisonDecisionLabel")}</span>
+            <select class="severity-select" name="decision">
+              <option value="pending" ${liaison.decision === "pending" ? "selected" : ""}>${t("liaisonDecision").pending}</option>
+              <option value="report" ${liaison.decision === "report" ? "selected" : ""}>${t("liaisonDecision").report}</option>
+              <option value="no_report" ${liaison.decision === "no_report" ? "selected" : ""}>${t("liaisonDecision").no_report}</option>
+            </select>
+          </label>
+          <label class="mini-field">
+            <span>${t("liaisonReasonLabel")}</span>
+            <textarea class="reply-input liaison-textarea" name="reason" rows="2" placeholder="${t("liaisonReasonPlaceholder")}">${escapeHTML(liaison.reason || "")}</textarea>
+          </label>
+          <div class="liaison-two-col">
+            <label class="mini-field">
+              <span>${t("liaisonAwarenessLabel")}</span>
+              <input type="date" class="reply-input" name="awarenessAt" value="${escapeHTML(awarenessVal)}" />
+            </label>
+            <label class="mini-field">
+              <span>${t("liaisonReportedAtLabel")}</span>
+              <input type="date" class="reply-input" name="reportedAt" value="${escapeHTML(toDateInputValue(liaison.reportedAt))}" />
+            </label>
+          </div>
+          <div class="liaison-two-col">
+            <label class="mini-field">
+              <span>${t("liaisonRefLabel")}</span>
+              <input type="text" class="reply-input" name="ncmdrRef" value="${escapeHTML(liaison.ncmdrRef || "")}" placeholder="${t("liaisonRefPlaceholder")}" />
+            </label>
+            <label class="mini-field">
+              <span>${t("liaisonDecidedByLabel")}</span>
+              <input type="text" class="reply-input" name="decidedBy" value="${escapeHTML(liaison.decidedBy || "")}" placeholder="${t("liaisonDecidedByPlaceholder")}" />
+            </label>
+          </div>
+          <button type="submit" class="button-primary">${t("liaisonSaveBtn")}</button>
+        </form>
+      </div>
+    </article>`;
+  }
+
+  function bindLiaison() {
+    const view = $("#liaison-view", app);
+    if (!view) return;
+    view.addEventListener("click", (event) => {
+      const tabBtn = event.target.closest('[data-action="liaison-tab"]');
+      if (tabBtn) {
+        liaisonTab = tabBtn.dataset.tab;
+        render();
+        return;
+      }
+      const prepBtn = event.target.closest('[data-action="prepare-report"]');
+      if (prepBtn) {
+        const report = findReportFrom(prepBtn);
+        if (!report) return;
+        preparedReportId = report.id;
+        render();
+        $("#prepared-draft-text", app)?.focus();
+        return;
+      }
+      if (event.target.closest('[data-action="close-draft"]')) {
+        preparedReportId = null;
+        render();
+        return;
+      }
+      if (event.target.closest('[data-action="copy-draft"]')) {
+        const area = $("#prepared-draft-text", app);
+        if (!area) return;
+        const text = area.value;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => toast(t("liaisonCopied")),
+            () => fallbackCopy(area)
+          );
+        } else {
+          fallbackCopy(area);
+        }
+      }
+    });
+
+    view.addEventListener("submit", (event) => {
+      const form = event.target.closest('form[data-action="liaison-decision"]');
+      if (!form) return;
+      event.preventDefault();
+      const report = findReportFrom(form);
+      if (!report) return;
+      const decision = form.elements.decision.value;
+      const reason = form.elements.reason.value.trim();
+      if ((decision === "report" || decision === "no_report") && !reason) {
+        toast(t("liaisonReasonRequired"), "error");
+        form.elements.reason.focus();
+        return;
+      }
+      const awarenessInput = form.elements.awarenessAt.value;
+      report.liaison = {
+        decision,
+        reason,
+        awarenessAt: awarenessInput ? new Date(`${awarenessInput}T00:00:00`).toISOString() : (report.liaison?.awarenessAt || report.createdAt),
+        reportedAt: form.elements.reportedAt.value || "",
+        ncmdrRef: form.elements.ncmdrRef.value.trim(),
+        decidedBy: form.elements.decidedBy.value.trim(),
+        decidedAt: decision === "pending" ? "" : new Date().toISOString()
+      };
+      commit();
+      toast(t("liaisonSaved"));
+    });
+  }
+
+  function fallbackCopy(textarea) {
+    try {
+      textarea.select();
+      const ok = document.execCommand("copy");
+      toast(ok ? t("liaisonCopied") : t("liaisonCopyFailed"), ok ? "" : "error");
+    } catch {
+      toast(t("liaisonCopyFailed"), "error");
+    }
   }
 
   document.querySelectorAll(".role-button").forEach((button) => button.addEventListener("click", () => {
