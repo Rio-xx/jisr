@@ -104,6 +104,79 @@
     return (keys || []).map((key) => escapeHTML(t(key))).join(" · ");
   }
 
+  function scanPatientData(text) {
+    const raw = String(text ?? "");
+    const found = [];
+    if (/\b\d{10}\b/.test(raw) || /(?:^|[^\u0660-\u0669])[\u0660-\u0669]{10}(?:$|[^\u0660-\u0669])/.test(raw)) {
+      found.push(t("patientGuardTenDigits"));
+    }
+    const keywords = [
+      { label: "رقم الملف", pattern: /رقم\s*الملف/ },
+      { label: "رقم المريض", pattern: /رقم\s*المريض/ },
+      { label: "اسم المريض", pattern: /اسم\s*المريض/ },
+      { label: "سجل طبي", pattern: /سجل\s*طبي/ },
+      { label: "MRN", pattern: /\bmrn\b/i },
+      { label: "patient name", pattern: /\bpatient\s+name\b/i }
+    ];
+    keywords.forEach((kw) => {
+      if (kw.pattern.test(raw)) found.push(kw.label);
+    });
+    return found;
+  }
+
+  function showPatientDataDialog(matches, focusTarget, onContinue) {
+    const root = $("#modal-root");
+    if (!root) {
+      onContinue();
+      return;
+    }
+    root.innerHTML = `<div class="modal-backdrop" role="presentation">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pd-modal-title" aria-describedby="pd-modal-desc">
+        <h2 id="pd-modal-title">${t("patientGuardTitle")}</h2>
+        <p id="pd-modal-desc">${t("patientGuardBody")}</p>
+        <p class="modal-matches">${escapeHTML(t("patientGuardMatches", matches.join("، ")))}</p>
+        <div class="modal-actions">
+          <button type="button" class="button-primary" data-modal-action="edit">${t("patientGuardEditBtn")}</button>
+          <button type="button" class="button-secondary" data-modal-action="continue">${t("patientGuardContinueBtn")}</button>
+        </div>
+      </div>
+    </div>`;
+
+    const close = () => {
+      root.innerHTML = "";
+      document.removeEventListener("keydown", onKeyDown);
+    };
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        focusTarget?.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    const editBtn = root.querySelector('[data-modal-action="edit"]');
+    const continueBtn = root.querySelector('[data-modal-action="continue"]');
+    const backdrop = root.querySelector(".modal-backdrop");
+
+    editBtn?.addEventListener("click", () => {
+      close();
+      focusTarget?.focus();
+    });
+    continueBtn?.addEventListener("click", () => {
+      close();
+      onContinue();
+    });
+    backdrop?.addEventListener("click", (event) => {
+      if (event.target === backdrop) {
+        close();
+        focusTarget?.focus();
+      }
+    });
+    editBtn?.focus();
+  }
+
   function render() {
     app.classList.remove("page-enter");
     if (activeRole === "clinician") app.innerHTML = renderClinician();
@@ -144,7 +217,11 @@
           <div class="field manual-equipment-field is-hidden" id="manual-number-wrap"><label for="equipment-number">${t("equipmentNumber")} <span class="optional-hint">${t("optional")}</span></label><input id="equipment-number" name="equipmentNumber" placeholder="${t("equipmentNumberPlaceholder")}" /></div>
           <div class="field"><label for="reporter">${t("reporter")} <span class="required">*</span></label><input id="reporter" name="reporter" required autocomplete="name" placeholder="${t("reporterPlaceholder")}" /></div>
           <div class="field"><label for="extension">${t("extension")} <span class="required">*</span></label><input id="extension" name="extension" required inputmode="tel" placeholder="${t("extensionPlaceholder")}" /></div>
-          <div class="field field-wide"><label for="description">${t("description")} <span class="required">*</span></label><textarea id="description" name="description" required maxlength="500" placeholder="${t("descriptionPlaceholder")}"></textarea></div>
+          <div class="field field-wide">
+            <label for="description">${t("description")} <span class="required">*</span></label>
+            <p class="privacy-hint" id="description-privacy-hint">${t("patientDataHint")}</p>
+            <textarea id="description" name="description" required maxlength="500" aria-describedby="description-privacy-hint" placeholder="${t("descriptionPlaceholder")}"></textarea>
+          </div>
           <div class="question-card"><div class="question-title"><span class="field-label">${t("riskQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="careStopped" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="careStopped" value="no" required /><span>${t("no")}</span></label></div></div>
           <div class="question-card"><div class="question-title"><span class="field-label">${t("replacementQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="replacement" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="replacement" value="no" required /><span>${t("no")}</span></label></div></div>
           <div class="question-card field-wide"><div class="question-title"><span class="field-label">${t("harmQuestion")} <span class="required">*</span></span><span class="question-mark" aria-hidden="true">${t("questionMark")}</span></div><div class="radio-options"><label class="radio-option"><input type="radio" name="harm" value="yes" required /><span>${t("yes")}</span></label><label class="radio-option"><input type="radio" name="harm" value="no" required /><span>${t("no")}</span></label><label class="radio-option"><input type="radio" name="harm" value="unsure" required /><span>${t("unsure")}</span></label></div></div>
@@ -376,40 +453,49 @@
         $("#evidence-ack", form)?.focus();
         return;
       }
-      const report = {
-        id: makeReportId(reports),
-        department: data.get("department").trim(),
-        assetId: chosenAsset ? chosenAsset.assetId : null,
-        equipment: chosenAsset ? chosenAsset.nameAr : data.get("equipment").trim(),
-        equipmentNumber: chosenAsset ? chosenAsset.assetId : data.get("equipmentNumber").trim(),
-        category: input.category,
-        description: data.get("description").trim(),
-        reporter: data.get("reporter").trim(),
-        extension: data.get("extension").trim(),
-        careStopped: input.careStopped,
-        replacement: input.replacement,
-        harm: input.harm,
-        wrongOutput: input.wrongOutput,
-        hazard: input.hazard,
-        failedRequiredTest: false,
-        classification: classify(input),
-        overrides: { operational: null, safety: null, regulatoryReview: null },
-        evidence: {
-          ack: requireEvidence ? evidenceAck : false,
-          presentPersons: requireEvidence ? (data.get("presentPersons") || "").trim() : "",
-          devicePreserved: requireEvidence ? (data.get("devicePreserved") || "") : ""
-        },
-        liaison: { decision: "pending", reason: "", awarenessAt: createdAt, reportedAt: "", ncmdrRef: "", decidedBy: "", decidedAt: "" },
-        status: "جديد",
-        createdAt,
-        statusEvents: [{ status: "جديد", at: createdAt }],
-        replies: []
+      const finalizeSubmit = () => {
+        const report = {
+          id: makeReportId(reports),
+          department: data.get("department").trim(),
+          assetId: chosenAsset ? chosenAsset.assetId : null,
+          equipment: chosenAsset ? chosenAsset.nameAr : data.get("equipment").trim(),
+          equipmentNumber: chosenAsset ? chosenAsset.assetId : data.get("equipmentNumber").trim(),
+          category: input.category,
+          description: data.get("description").trim(),
+          reporter: data.get("reporter").trim(),
+          extension: data.get("extension").trim(),
+          careStopped: input.careStopped,
+          replacement: input.replacement,
+          harm: input.harm,
+          wrongOutput: input.wrongOutput,
+          hazard: input.hazard,
+          failedRequiredTest: false,
+          classification: classify(input),
+          overrides: { operational: null, safety: null, regulatoryReview: null },
+          evidence: {
+            ack: requireEvidence ? evidenceAck : false,
+            presentPersons: requireEvidence ? (data.get("presentPersons") || "").trim() : "",
+            devicePreserved: requireEvidence ? (data.get("devicePreserved") || "") : ""
+          },
+          liaison: { decision: "pending", reason: "", awarenessAt: createdAt, reportedAt: "", ncmdrRef: "", decidedBy: "", decidedAt: "" },
+          status: "جديد",
+          createdAt,
+          statusEvents: [{ status: "جديد", at: createdAt }],
+          replies: []
+        };
+        reports.unshift(report);
+        if (!persistReports()) { reports.shift(); return; }
+        render();
+        toast(t("submitted", report.id));
+        app.focus();
       };
-      reports.unshift(report);
-      if (!persistReports()) { reports.shift(); return; }
-      render();
-      toast(t("submitted", report.id));
-      app.focus();
+
+      const descMatches = scanPatientData(data.get("description"));
+      if (descMatches.length) {
+        showPatientDataDialog(descMatches, $("#description", form), finalizeSubmit);
+        return;
+      }
+      finalizeSubmit();
     });
   }
 
@@ -615,10 +701,18 @@
     const input = form.elements.reply;
     const text = input.value.trim();
     if (!text || !report) { input.focus(); return; }
-    report.replies ||= [];
-    report.replies.push({ text, at: new Date().toISOString() });
-    commit();
-    toast(t("replyAdded"));
+    const finalizeReply = () => {
+      report.replies ||= [];
+      report.replies.push({ text, at: new Date().toISOString() });
+      commit();
+      toast(t("replyAdded"));
+    };
+    const replyMatches = scanPatientData(text);
+    if (replyMatches.length) {
+      showPatientDataDialog(replyMatches, input, finalizeReply);
+      return;
+    }
+    finalizeReply();
   }
 
   function toDateInputValue(iso) {

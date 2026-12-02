@@ -273,7 +273,15 @@
       evidencePreservedLabel: "هل تم حفظ الجهاز وملحقاته كما هي؟",
       evidencePreservedPlaceholder: "اختر حالة الحفظ (اختياري)",
       evidenceSectionEng: "توثيق حفظ الأدلة",
-      evidenceAckedTag: "تم الإقرار بقراءة الإرشاد"
+      evidenceAckedTag: "تم الإقرار بقراءة الإرشاد",
+      // Patient-data guard
+      patientDataHint: "لا تكتب اسم المريض أو رقم ملفه أو هويته",
+      patientGuardTitle: "تنبيه: احتمال وجود بيانات مريض",
+      patientGuardBody: "رُصدت في النص مؤشرات قد تشير إلى بيانات مريض أو رقم هوية/ملف. يمنع إدخال بيانات المرضى في جسر.",
+      patientGuardMatches: (items) => `المؤشرات المرصودة: ${items}`,
+      patientGuardTenDigits: "رقم مكوّن من 10 أرقام",
+      patientGuardEditBtn: "تعديل النص",
+      patientGuardContinueBtn: "المتابعة رغم ذلك"
     },
     en: {
       locale: "en-GB",
@@ -470,7 +478,15 @@
       evidencePreservedLabel: "Was the device and its accessories preserved as-is?",
       evidencePreservedPlaceholder: "Select preservation status (optional)",
       evidenceSectionEng: "Evidence preservation",
-      evidenceAckedTag: "Guidance acknowledged"
+      evidenceAckedTag: "Guidance acknowledged",
+      // Patient-data guard
+      patientDataHint: "Do not enter patient name, medical record number, or ID.",
+      patientGuardTitle: "Warning: possible patient data detected",
+      patientGuardBody: "Your text matched patterns that may indicate patient-identifying information. Jisr must not hold patient data.",
+      patientGuardMatches: (items) => `Detected patterns: ${items}`,
+      patientGuardTenDigits: "10-digit number",
+      patientGuardEditBtn: "Edit text",
+      patientGuardContinueBtn: "Continue anyway"
     }
   };
 
