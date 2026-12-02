@@ -5,8 +5,8 @@
   const { STATUSES, DEPARTMENTS } = Jisr;
   const { getLang, setLang, t, statusLabel, departmentLabel, categoryLabel, demoText } = Jisr.i18n;
   const { CATEGORIES, classify, effectiveClassification, compareEngineeringQueue } = Jisr.priority;
-  const { getAssetById, assetDisplayName, filterAssets } = Jisr.registry;
-  const { getAssets, getReports, saveReports, makeReportId } = Jisr.store;
+  const { getAssetById, assetDisplayName, filterAssets, matchAlertToAssets, hasOpenAlertForAsset } = Jisr.registry;
+  const { getAssets, getAlerts, saveAlerts, getReports, saveReports, makeReportId } = Jisr.store;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const app = $("#app-main");
@@ -15,7 +15,16 @@
   let preparedReportId = null;
   let currentFilters = { status: "", department: "" };
   let assets = getAssets();
+  let alerts = getAlerts();
   let reports = getReports();
+
+  function reportHasOpenAlert(report) {
+    return Boolean(report && report.assetId && hasOpenAlertForAsset(report.assetId, alerts, assets));
+  }
+
+  function persistAlerts() {
+    return saveAlerts(alerts, () => toast(t("saveFailed"), "error"));
+  }
 
   function reportDeviceTitle(report) {
     const asset = getAssetById(assets, report.assetId);
@@ -156,7 +165,7 @@
   }
 
   function renderClinicianCard(report) {
-    const eff = effectiveClassification(report, false);
+    const eff = effectiveClassification(report, reportHasOpenAlert(report));
     const latestReply = report.replies?.at(-1);
     return `<article class="report-card">
       <div class="report-topline">
@@ -174,13 +183,16 @@
   }
 
   function readFormClassificationInput(form) {
+    const assetSelection = $("#asset-select", form)?.value || "";
+    const chosenAssetId = assetSelection && assetSelection !== "__manual__" ? assetSelection : null;
     return {
       category: $("#category", form)?.value || "",
       careStopped: $('input[name="careStopped"]:checked', form)?.value || "",
       replacement: $('input[name="replacement"]:checked', form)?.value || "",
       harm: $('input[name="harm"]:checked', form)?.value || "",
       wrongOutput: $('input[name="wrongOutput"]:checked', form)?.value || "",
-      hazard: $('input[name="hazard"]:checked', form)?.value || ""
+      hazard: $('input[name="hazard"]:checked', form)?.value || "",
+      hasOpenAlert: Boolean(chosenAssetId && hasOpenAlertForAsset(chosenAssetId, alerts, assets))
     };
   }
 
@@ -255,7 +267,10 @@
         if (departmentSelect && !departmentSelect.value) departmentSelect.value = asset.department;
         if (equipmentInput) equipmentInput.value = asset.nameAr;
         if (numberInput) numberInput.value = asset.assetId;
-        if (summary) summary.textContent = t("assetSummary", asset);
+        if (summary) {
+          const openAlert = hasOpenAlertForAsset(asset.assetId, alerts, assets);
+          summary.innerHTML = `${escapeHTML(t("assetSummary", asset))}${openAlert ? ` <span class="reg-badge">${escapeHTML(t("openAlertAssetBadge"))}</span>` : ""}`;
+        }
       }
     } else if (isManual) {
       if (summary) summary.textContent = t("assetNotInRegistry");
@@ -296,7 +311,7 @@
         harm: data.get("harm"),
         wrongOutput: data.get("wrongOutput"),
         hazard: data.get("hazard"),
-        hasOpenAlert: false,
+        hasOpenAlert: Boolean(chosenAsset && hasOpenAlertForAsset(chosenAsset.assetId, alerts, assets)),
         failedRequiredTest: false
       };
       const report = {
@@ -333,8 +348,11 @@
   }
 
   function renderEngineering() {
-    const sorted = [...reports].sort((a, b) => compareEngineeringQueue(a, b));
+    const sorted = [...reports].sort((a, b) => compareEngineeringQueue(a, b, reportHasOpenAlert));
     const openCount = reports.filter((report) => report.status !== "تم الإصلاح").length;
+    const awaitingLiaisonCount = reports.filter((report) => effectiveClassification(report, reportHasOpenAlert(report)).regulatoryReview && (!report.liaison || report.liaison.decision === "pending")).length;
+    const unansweredAlertsCount = alerts.filter((alert) => alert.status === "open").length;
+    const openHighSafetyCount = reports.filter((report) => report.status !== "تم الإصلاح" && effectiveClassification(report, reportHasOpenAlert(report)).safety === "high").length;
     const receiveTimes = reports.map((report) => {
       const firstChange = report.statusEvents?.find((event) => event.status !== "جديد");
       return firstChange ? (new Date(firstChange.at) - new Date(report.createdAt)) / 60000 : null;
@@ -353,6 +371,9 @@
           <article class="metric-card critical-metric"><span class="metric-label">${t("openReports")}</span><strong class="metric-value">${openCount}<small>${t("unitReport")}</small></strong></article>
           <article class="metric-card"><span class="metric-label">${t("avgReceive")}</span><strong class="metric-value">${avgReceive}<small>${t("unitMinute")}</small></strong></article>
           <article class="metric-card"><span class="metric-label">${t("avgRepair")}</span><strong class="metric-value">${avgRepair}<small>${t("unitHour")}</small></strong></article>
+          <article class="metric-card ${openHighSafetyCount ? "critical-metric" : ""}"><span class="metric-label">${t("metricOpenHighSafety")}</span><strong class="metric-value">${openHighSafetyCount}<small>${t("unitReport")}</small></strong></article>
+          <article class="metric-card ${awaitingLiaisonCount ? "warn-metric" : ""}"><span class="metric-label">${t("metricAwaitingLiaison")}</span><strong class="metric-value">${awaitingLiaisonCount}<small>${t("unitReport")}</small></strong></article>
+          <article class="metric-card ${unansweredAlertsCount ? "warn-metric" : ""}"><span class="metric-label">${t("metricUnansweredAlerts")}</span><strong class="metric-value">${unansweredAlertsCount}<small>${t("unitAlert")}</small></strong></article>
         </div>
         <section class="panel workspace-panel" aria-labelledby="queue-title">
           <div class="workspace-toolbar"><div><h2 id="queue-title">${t("queueTitle")}</h2><p>${t("queueSummary", visible.length, reports.length)}</p></div>
@@ -371,7 +392,7 @@
   }
 
   function renderEngineeringCard(report) {
-    const eff = effectiveClassification(report, false);
+    const eff = effectiveClassification(report, reportHasOpenAlert(report));
     const auto = eff.auto;
     const ov = report.overrides || {};
     const asset = getAssetById(assets, report.assetId);
@@ -541,7 +562,7 @@
 
   function buildPreparedReportText(report) {
     const asset = getAssetById(assets, report.assetId);
-    const eff = effectiveClassification(report, false);
+    const eff = effectiveClassification(report, reportHasOpenAlert(report));
     const liaison = report.liaison || {};
     const awareness = liaison.awarenessAt || report.createdAt;
     const elapsed = daysElapsedSince(awareness);
@@ -618,11 +639,12 @@
 
   function renderLiaison() {
     const flaggedPending = reports
-      .filter((report) => effectiveClassification(report, false).regulatoryReview && (!report.liaison || report.liaison.decision === "pending"))
-      .sort((a, b) => compareEngineeringQueue(a, b));
+      .filter((report) => effectiveClassification(report, reportHasOpenAlert(report)).regulatoryReview && (!report.liaison || report.liaison.decision === "pending"))
+      .sort((a, b) => compareEngineeringQueue(a, b, reportHasOpenAlert));
     const decided = reports
       .filter((report) => report.liaison && (report.liaison.decision === "report" || report.liaison.decision === "no_report"))
       .sort((a, b) => new Date(b.liaison.decidedAt || b.createdAt) - new Date(a.liaison.decidedAt || a.createdAt));
+    const openAlertsCount = alerts.filter((alert) => alert.status === "open").length;
 
     const activeList = liaisonTab === "decided" ? decided : flaggedPending;
     const preparedReport = preparedReportId ? reports.find((r) => r.id === preparedReportId) : null;
@@ -651,22 +673,108 @@
           <div class="tab-bar" role="tablist" aria-label="${t("liaisonHeading")}">
             <button type="button" class="tab-button ${liaisonTab === "pending" ? "is-active" : ""}" role="tab" aria-selected="${liaisonTab === "pending"}" data-action="liaison-tab" data-tab="pending">${t("liaisonTabPending", flaggedPending.length)}</button>
             <button type="button" class="tab-button ${liaisonTab === "decided" ? "is-active" : ""}" role="tab" aria-selected="${liaisonTab === "decided"}" data-action="liaison-tab" data-tab="decided">${t("liaisonTabDecided", decided.length)}</button>
+            <button type="button" class="tab-button ${liaisonTab === "alerts" ? "is-active" : ""}" role="tab" aria-selected="${liaisonTab === "alerts"}" data-action="liaison-tab" data-tab="alerts">${t("liaisonTabAlerts", openAlertsCount)}</button>
           </div>
         </div>
-        <div class="engineering-list">
-          ${activeList.length
-            ? activeList.map(renderLiaisonCard).join("")
-            : emptyState(
-                liaisonTab === "decided" ? t("liaisonNoDecidedTitle") : t("liaisonNoPendingTitle"),
-                liaisonTab === "decided" ? t("liaisonNoDecidedCopy") : t("liaisonNoPendingCopy")
-              )}
-        </div>
+        ${liaisonTab === "alerts"
+          ? renderAlertsPanel()
+          : `<div class="engineering-list">
+              ${activeList.length
+                ? activeList.map(renderLiaisonCard).join("")
+                : emptyState(
+                    liaisonTab === "decided" ? t("liaisonNoDecidedTitle") : t("liaisonNoPendingTitle"),
+                    liaisonTab === "decided" ? t("liaisonNoDecidedCopy") : t("liaisonNoPendingCopy")
+                  )}
+            </div>`}
       </section>
     </section>`;
   }
 
+  function renderAlertsPanel() {
+    const orderedAlerts = [...alerts].sort((a, b) => (a.status === b.status ? 0 : a.status === "open" ? -1 : 1) || new Date(b.issuedAt) - new Date(a.issuedAt));
+    return `<div class="alerts-section">
+      <details class="add-alert-details">
+        <summary>${t("alertsAddToggle")}</summary>
+        <form class="add-alert-form" data-action="add-alert">
+          <div class="form-grid">
+            <div class="field"><label for="new-alert-ref">${t("alertRefLabel")} <span class="required">*</span></label><input id="new-alert-ref" name="ref" required placeholder="${t("alertRefPlaceholder")}" /></div>
+            <div class="field"><label for="new-alert-issued">${t("alertIssuedLabel")} <span class="required">*</span></label><input id="new-alert-issued" name="issuedAt" type="date" required value="${new Date().toISOString().slice(0, 10)}" /></div>
+            <div class="field"><label for="new-alert-mfg">${t("alertMfgLabel")} <span class="required">*</span></label><input id="new-alert-mfg" name="manufacturer" required placeholder="${t("alertMfgPlaceholder")}" /></div>
+            <div class="field"><label for="new-alert-model">${t("alertModelLabel")} <span class="required">*</span></label><input id="new-alert-model" name="model" required placeholder="${t("alertModelPlaceholder")}" /></div>
+            <div class="field"><label for="new-alert-serials">${t("alertSerialsLabel")}</label><input id="new-alert-serials" name="serials" placeholder="${t("alertSerialsPlaceholder")}" /></div>
+            <div class="field"><label for="new-alert-lots">${t("alertLotsLabel")}</label><input id="new-alert-lots" name="lots" placeholder="${t("alertLotsPlaceholder")}" /></div>
+            <div class="field field-wide"><label for="new-alert-action">${t("alertActionLabel")} <span class="required">*</span></label><textarea id="new-alert-action" name="actionRequired" required rows="2" placeholder="${t("alertActionPlaceholder")}"></textarea></div>
+          </div>
+          <div style="margin-top:10px"><button type="submit" class="button-primary">${t("alertCreateBtn")}</button></div>
+        </form>
+      </details>
+      <div class="engineering-list">
+        ${orderedAlerts.map(renderAlertCard).join("")}
+      </div>
+    </div>`;
+  }
+
+  function renderAlertCard(alert) {
+    const matches = matchAlertToAssets(alert, assets);
+    const idAttr = escapeHTML(alert.id);
+    const defaultResult = alert.response?.result || (matches.length ? "affected" : "not_affected");
+    const isZeroMatches = matches.length === 0;
+
+    return `<article class="engineering-card alert-card" data-alert-id="${idAttr}">
+      <div class="engineering-card-main">
+        <div class="report-topline">
+          <span class="report-id">${escapeHTML(alert.ref)} · ${idAttr}</span>
+          <div class="badge-group">
+            <span class="severity-badge ${alert.status === "open" ? "critical" : "low"}">${escapeHTML(t("alertStatus")[alert.status])}</span>
+            ${alert.response ? `<span class="status-badge ${alert.response.result === "not_affected" ? "done" : "waiting"}">${escapeHTML(t("alertResult")[alert.response.result])}</span>` : ""}
+          </div>
+        </div>
+        <div class="engineering-card-title-row">
+          <h3>${escapeHTML(alert.manufacturer)} — ${escapeHTML(alert.model)}</h3>
+          <span class="meta-dot"></span>
+          <span class="report-meta">${escapeHTML(alert.issuedAt)}</span>
+        </div>
+        <p class="engineering-description">${escapeHTML(demoText(alert.actionRequired))}</p>
+        <div class="engineering-meta">
+          ${alert.serials && alert.serials.length ? `<span>SN: ${escapeHTML(alert.serials.join(", "))}</span>` : ""}
+          ${alert.lots && alert.lots.length ? `<span>Lot: ${escapeHTML(alert.lots.join(", "))}</span>` : ""}
+        </div>
+        <div class="alert-matches-box">
+          <strong>${t("alertMatchedHeading", matches.length)}</strong>
+          ${matches.length
+            ? `<ul class="match-list">${matches.map(({ asset, level }) => `<li><span class="report-id">${escapeHTML(asset.assetId)}</span> ${escapeHTML(assetDisplayName(asset, getLang()))} — ${escapeHTML(departmentLabel(asset.department))} (SN: ${escapeHTML(asset.serial)}) <span class="match-level-pill ${level}">${escapeHTML(t("alertMatchLevel")[level])}</span></li>`).join("")}</ul>`
+            : `<p class="zero-match-warning" role="alert">${t("alertZeroMatchWarning")}</p>`}
+        </div>
+        ${alert.response ? `<div class="history-note"><strong>${escapeHTML(t("alertResponseSummary", t("alertResult")[alert.response.result], alert.response.checkedBy, formatDate(alert.response.checkedAt)))}</strong>${alert.response.note ? ` — ${escapeHTML(alert.response.note)}` : ""}</div>` : ""}
+      </div>
+      <div class="engineering-side">
+        ${alert.status === "open"
+          ? `<form class="liaison-form" data-action="close-alert" data-zero-matches="${isZeroMatches ? "1" : "0"}">
+              <label class="mini-field">
+                <span>${t("alertResponseResultLabel")}</span>
+                <select class="severity-select" name="result">
+                  <option value="affected" ${defaultResult === "affected" ? "selected" : ""}>${t("alertResult").affected}</option>
+                  <option value="not_affected" ${defaultResult === "not_affected" ? "selected" : ""}>${t("alertResult").not_affected}</option>
+                </select>
+              </label>
+              <label class="mini-field">
+                <span>${t("alertCheckedByLabel")} <span class="required">*</span></span>
+                <input type="text" class="reply-input" name="checkedBy" value="${escapeHTML(alert.response?.checkedBy || "")}" placeholder="${t("alertCheckedByPlaceholder")}" required />
+              </label>
+              <label class="mini-field">
+                <span>${t("alertNoteLabel")} <span class="required">*</span></span>
+                <textarea class="reply-input liaison-textarea" name="note" rows="2" placeholder="${t("alertNotePlaceholder")}" required>${escapeHTML(alert.response?.note || "")}</textarea>
+              </label>
+              ${isZeroMatches ? `<label class="check-row"><input type="checkbox" name="manualVerified" ${alert.response?.manualVerified ? "checked" : ""} /><span>${t("alertManualVerifyLabel")}</span></label>` : ""}
+              <button type="submit" class="button-primary">${t("alertCloseBtn")}</button>
+            </form>`
+          : `<button type="button" class="button-secondary" data-action="reopen-alert">${t("alertReopenBtn")}</button>`}
+      </div>
+    </article>`;
+  }
+
   function renderLiaisonCard(report) {
-    const eff = effectiveClassification(report, false);
+    const eff = effectiveClassification(report, reportHasOpenAlert(report));
     const asset = getAssetById(assets, report.assetId);
     const liaison = report.liaison || { decision: "pending", reason: "", awarenessAt: report.createdAt, reportedAt: "", ncmdrRef: "", decidedBy: "", decidedAt: "" };
     const awarenessVal = toDateInputValue(liaison.awarenessAt || report.createdAt);
@@ -770,6 +878,16 @@
         render();
         return;
       }
+      if (event.target.closest('[data-action="reopen-alert"]')) {
+        const card = event.target.closest("[data-alert-id]");
+        const alert = card && alerts.find((a) => a.id === card.dataset.alertId);
+        if (!alert) return;
+        alert.status = "open";
+        persistAlerts();
+        render();
+        toast(t("alertReopened"));
+        return;
+      }
       if (event.target.closest('[data-action="copy-draft"]')) {
         const area = $("#prepared-draft-text", app);
         if (!area) return;
@@ -786,6 +904,76 @@
     });
 
     view.addEventListener("submit", (event) => {
+      const addAlertForm = event.target.closest('form[data-action="add-alert"]');
+      if (addAlertForm) {
+        event.preventDefault();
+        const ref = addAlertForm.elements.ref.value.trim();
+        const issuedAt = addAlertForm.elements.issuedAt.value.trim();
+        const manufacturer = addAlertForm.elements.manufacturer.value.trim();
+        const model = addAlertForm.elements.model.value.trim();
+        const actionRequired = addAlertForm.elements.actionRequired.value.trim();
+        if (!ref || !issuedAt || !manufacturer || !model || !actionRequired) {
+          toast(t("alertIncomplete"), "error");
+          return;
+        }
+        const splitList = (val) => val.split(",").map((s) => s.trim()).filter(Boolean);
+        const newAlert = {
+          id: `ALT-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+          ref,
+          issuedAt,
+          manufacturer,
+          model,
+          serials: splitList(addAlertForm.elements.serials.value || ""),
+          lots: splitList(addAlertForm.elements.lots.value || ""),
+          actionRequired,
+          status: "open",
+          response: null
+        };
+        alerts.unshift(newAlert);
+        persistAlerts();
+        render();
+        toast(t("alertCreated"));
+        return;
+      }
+
+      const closeAlertForm = event.target.closest('form[data-action="close-alert"]');
+      if (closeAlertForm) {
+        event.preventDefault();
+        const card = closeAlertForm.closest("[data-alert-id]");
+        const alert = card && alerts.find((a) => a.id === card.dataset.alertId);
+        if (!alert) return;
+        const result = closeAlertForm.elements.result.value;
+        const checkedBy = closeAlertForm.elements.checkedBy.value.trim();
+        const note = closeAlertForm.elements.note.value.trim();
+        const zeroMatches = closeAlertForm.dataset.zeroMatches === "1";
+        const manualVerified = Boolean(closeAlertForm.elements.manualVerified?.checked);
+
+        if (!checkedBy || !note) {
+          toast(t("alertCloseNeedFields"), "error");
+          (!checkedBy ? closeAlertForm.elements.checkedBy : closeAlertForm.elements.note).focus();
+          return;
+        }
+        if (zeroMatches && result === "not_affected" && !manualVerified) {
+          toast(t("alertCloseNeedManualVerify"), "error");
+          closeAlertForm.elements.manualVerified?.focus();
+          return;
+        }
+        const matches = matchAlertToAssets(alert, assets);
+        alert.status = "closed";
+        alert.response = {
+          result,
+          affectedAssetIds: result === "affected" ? matches.map((m) => m.asset.assetId) : [],
+          checkedBy,
+          checkedAt: new Date().toISOString(),
+          manualVerified: zeroMatches ? manualVerified : false,
+          note
+        };
+        persistAlerts();
+        render();
+        toast(t("alertClosed"));
+        return;
+      }
+
       const form = event.target.closest('form[data-action="liaison-decision"]');
       if (!form) return;
       event.preventDefault();

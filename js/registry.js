@@ -7,8 +7,8 @@
     return String(value ?? "")
       .trim()
       .toLowerCase()
-      .replace(/-/g, "")
-      .replace(/\s+/g, " ");
+      .replace(/\s+/g, " ")
+      .replace(/-/g, "");
   }
 
   // 15 clearly fictional demo assets spanning all 10 departments and all 5 categories.
@@ -188,11 +188,81 @@
     });
   }
 
+  // Two clearly fictional demo alerts: one matching a demo asset, one matching nothing.
+  const DEMO_ALERTS = [
+    {
+      id: "ALT-DEMO-01",
+      ref: "DEMO-SA-2026-001",
+      issuedAt: "2026-11-28",
+      manufacturer: "Example Devices Ltd.",
+      model: "FlowEx 300",
+      serials: ["EXF-2025-0108"],
+      lots: ["LOT-DEMO-901"],
+      actionRequired: "إيقاف الأجهزة المتأثرة وفحص معايرة حساس التدفق قبل إعادة التشغيل.",
+      status: "open",
+      response: null
+    },
+    {
+      id: "ALT-DEMO-02",
+      ref: "DEMO-SA-2026-002",
+      issuedAt: "2026-11-30",
+      manufacturer: "Fictional MedWorks Corp.",
+      model: "HypoScan Z9",
+      serials: [],
+      lots: ["LOT-DEMO-404"],
+      actionRequired: "التحقق من وجود الطراز في جميع الأقسام وإرسال رد المنشأة ولو كانت غير متأثرة.",
+      status: "open",
+      response: null
+    }
+  ];
+
+  /**
+   * Matches an alert against the asset registry.
+   * - If the alert specifies serial numbers, matches assets whose normalized serial is listed (level: "serial").
+   * - Otherwise, matches assets whose normalized manufacturer + model match (level: "model").
+   */
+  function matchAlertToAssets(alert, assets) {
+    if (!alert || !Array.isArray(assets)) return [];
+    const normSerials = (alert.serials || []).map(normalizeText).filter(Boolean);
+    const normMfg = normalizeText(alert.manufacturer);
+    const normModel = normalizeText(alert.model);
+    const matches = [];
+
+    assets.forEach((asset) => {
+      if (normSerials.length > 0) {
+        const assetSerial = normalizeText(asset.serial);
+        if (assetSerial && normSerials.includes(assetSerial)) {
+          matches.push({ asset, level: "serial" });
+        }
+        return;
+      }
+      if (normMfg && normModel && normalizeText(asset.manufacturer) === normMfg && normalizeText(asset.model) === normModel) {
+        matches.push({ asset, level: "model" });
+      }
+    });
+
+    return matches;
+  }
+
+  function getOpenAlertsForAsset(assetId, alerts, assets) {
+    const asset = getAssetById(assets, assetId);
+    if (!asset || !Array.isArray(alerts)) return [];
+    return alerts.filter((alert) => alert.status === "open" && matchAlertToAssets(alert, [asset]).length > 0);
+  }
+
+  function hasOpenAlertForAsset(assetId, alerts, assets) {
+    return getOpenAlertsForAsset(assetId, alerts, assets).length > 0;
+  }
+
   Jisr.registry = {
     DEMO_ASSETS,
+    DEMO_ALERTS,
     normalizeText,
     getAssetById,
     assetDisplayName,
-    filterAssets
+    filterAssets,
+    matchAlertToAssets,
+    getOpenAlertsForAsset,
+    hasOpenAlertForAsset
   };
 })();

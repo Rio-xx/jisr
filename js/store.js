@@ -5,6 +5,7 @@
   const LEGACY_REPORTS_KEY = "jisr.reports.v1";
   const REPORTS_KEY = "jisr.reports.v2";
   const ASSETS_KEY = "jisr.assets.v1";
+  const ALERTS_KEY = "jisr.alerts.v1";
 
   function getAssets() {
     try {
@@ -19,6 +20,37 @@
     } catch (error) {
       console.error(Jisr.t("readFailed"), error);
       return Jisr.registry.DEMO_ASSETS.map((item) => ({ ...item }));
+    }
+  }
+
+  function saveAlerts(alerts, onError) {
+    try {
+      localStorage.setItem(ALERTS_KEY, JSON.stringify(alerts));
+      return true;
+    } catch (error) {
+      if (typeof onError === "function") onError(error);
+      console.error(error);
+      return false;
+    }
+  }
+
+  function getAlerts() {
+    try {
+      const saved = localStorage.getItem(ALERTS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      const seeded = Jisr.registry.DEMO_ALERTS.map((item) => ({
+        ...item,
+        serials: [...(item.serials || [])],
+        lots: [...(item.lots || [])]
+      }));
+      localStorage.setItem(ALERTS_KEY, JSON.stringify(seeded));
+      return seeded;
+    } catch (error) {
+      console.error(Jisr.t("readFailed"), error);
+      return Jisr.registry.DEMO_ALERTS.map((item) => ({ ...item }));
     }
   }
 
@@ -426,7 +458,10 @@
     LEGACY_REPORTS_KEY,
     REPORTS_KEY,
     ASSETS_KEY,
+    ALERTS_KEY,
     getAssets,
+    getAlerts,
+    saveAlerts,
     seedReports,
     migrateV1Report,
     getReports,

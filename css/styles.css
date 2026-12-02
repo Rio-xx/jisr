@@ -182,6 +182,18 @@ h1, h2, h3, p { margin-top: 0; }
 .metric-value small { color: var(--muted); font-family: var(--font); font-size: 11px; font-weight: 500; }
 .metric-card.critical-metric { border-color: #f0d3ce; background: linear-gradient(120deg, #fff, #fff9f7); }
 .metric-card.critical-metric .metric-value { color: var(--red); }
+.metric-card.warn-metric { border-color: #ead9b6; background: linear-gradient(120deg, #fff, #fffaf0); }
+.metric-card.warn-metric .metric-value { color: var(--amber); }
+.alerts-section { padding: 14px 21px 18px; display: grid; gap: 12px; }
+.add-alert-details { border: 1px solid var(--line); border-radius: 12px; background: #f8fbfa; padding: 10px 14px; }
+.add-alert-details summary { font-size: 13px; font-weight: 700; color: var(--teal-dark); cursor: pointer; }
+.add-alert-form { margin-top: 12px; }
+.alert-matches-box { margin-top: 10px; padding: 10px 12px; border-radius: 9px; border: 1px solid #e1ecea; background: #f9fcfb; font-size: 11px; }
+.match-list { margin: 7px 0 0; padding-inline-start: 18px; display: grid; gap: 5px; line-height: 1.5; }
+.match-level-pill { display: inline-block; padding: 2px 6px; border-radius: 5px; font-size: 10px; font-weight: 700; margin-inline-start: 4px; }
+.match-level-pill.serial { color: var(--red); background: var(--red-soft); }
+.match-level-pill.model { color: var(--amber); background: var(--amber-soft); }
+.zero-match-warning { margin: 7px 0 0; padding: 8px 10px; border-radius: 7px; border: 1px solid #ead9b6; background: var(--amber-soft); color: #7a5214; font-weight: 600; line-height: 1.5; }
 .workspace-panel { overflow: hidden; }
 .workspace-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 17px 21px; border-bottom: 1px solid var(--line); }
 .workspace-toolbar h2 { margin: 0; font-size: 16px; }
@@ -247,7 +259,7 @@ h1, h2, h3, p { margin-top: 0; }
   .form-caption { max-width: 140px; line-height: 1.5; }
   .button-primary { padding: 0 13px; font-size: 12px; }
   .engineering-head { padding-bottom: 18px; }
-  .metric-grid { gap: 8px; }
+  .metric-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .metric-card { min-height: 99px; padding: 13px 11px; }
   .metric-label { min-height: 30px; font-size: 10px; line-height: 1.5; }
   .metric-value { font-size: 22px; }
