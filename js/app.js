@@ -5,13 +5,21 @@
   const { STATUSES, DEPARTMENTS } = Jisr;
   const { getLang, setLang, t, statusLabel, departmentLabel, categoryLabel, demoText } = Jisr.i18n;
   const { CATEGORIES, classify, effectiveClassification, compareEngineeringQueue } = Jisr.priority;
-  const { getReports, saveReports, makeReportId } = Jisr.store;
+  const { getAssetById, assetDisplayName, filterAssets } = Jisr.registry;
+  const { getAssets, getReports, saveReports, makeReportId } = Jisr.store;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const app = $("#app-main");
   let activeRole = "clinician";
   let currentFilters = { status: "", department: "" };
+  let assets = getAssets();
   let reports = getReports();
+
+  function reportDeviceTitle(report) {
+    const asset = getAssetById(assets, report.assetId);
+    if (asset) return assetDisplayName(asset, getLang());
+    return demoText(report.equipment);
+  }
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -106,8 +114,20 @@
         <div class="form-grid">
           <div class="field"><label for="department">${t("department")} <span class="required">*</span></label><select id="department" name="department" required><option value="" selected disabled>${t("departmentPlaceholder")}</option>${DEPARTMENTS.map((department) => `<option value="${escapeHTML(department)}">${escapeHTML(departmentLabel(department))}</option>`).join("")}</select></div>
           <div class="field"><label for="category">${t("categoryLabel")} <span class="required">*</span></label><select id="category" name="category" required><option value="" selected disabled>${t("categoryPlaceholder")}</option>${CATEGORIES.map((cat) => `<option value="${escapeHTML(cat)}">${escapeHTML(categoryLabel(cat))}</option>`).join("")}</select></div>
-          <div class="field"><label for="equipment">${t("equipment")} <span class="required">*</span></label><input id="equipment" name="equipment" required placeholder="${t("equipmentPlaceholder")}" /></div>
-          <div class="field"><label for="equipment-number">${t("equipmentNumber")} <span class="optional-hint">${t("optional")}</span></label><input id="equipment-number" name="equipmentNumber" placeholder="${t("equipmentNumberPlaceholder")}" /></div>
+          <div class="field field-wide asset-picker-box">
+            <label for="asset-search">${t("assetPickerLabel")} <span class="required">*</span></label>
+            <div class="asset-picker-controls">
+              <input id="asset-search" type="search" placeholder="${t("assetSearchPlaceholder")}" aria-label="${t("assetSearchLabel")}" autocomplete="off" />
+              <select id="asset-select" name="assetSelection" required aria-label="${t("assetPickerLabel")}">
+                <option value="" selected disabled>${t("assetSelectPlaceholder")}</option>
+                ${assets.map((asset) => `<option value="${escapeHTML(asset.assetId)}">${escapeHTML(asset.assetId)} — ${escapeHTML(assetDisplayName(asset, getLang()))} (${escapeHTML(asset.model)})</option>`).join("")}
+                <option value="__manual__">${t("assetNotInRegistry")}</option>
+              </select>
+            </div>
+            <p class="field-hint" id="asset-summary">${t("assetDeptFirst")}</p>
+          </div>
+          <div class="field manual-equipment-field is-hidden" id="manual-equipment-wrap"><label for="equipment">${t("equipment")} <span class="required">*</span></label><input id="equipment" name="equipment" placeholder="${t("equipmentPlaceholder")}" /></div>
+          <div class="field manual-equipment-field is-hidden" id="manual-number-wrap"><label for="equipment-number">${t("equipmentNumber")} <span class="optional-hint">${t("optional")}</span></label><input id="equipment-number" name="equipmentNumber" placeholder="${t("equipmentNumberPlaceholder")}" /></div>
           <div class="field"><label for="reporter">${t("reporter")} <span class="required">*</span></label><input id="reporter" name="reporter" required autocomplete="name" placeholder="${t("reporterPlaceholder")}" /></div>
           <div class="field"><label for="extension">${t("extension")} <span class="required">*</span></label><input id="extension" name="extension" required inputmode="tel" placeholder="${t("extensionPlaceholder")}" /></div>
           <div class="field field-wide"><label for="description">${t("description")} <span class="required">*</span></label><textarea id="description" name="description" required maxlength="500" placeholder="${t("descriptionPlaceholder")}"></textarea></div>
@@ -138,7 +158,7 @@
         <span class="report-id">${escapeHTML(report.id)}</span>
         <div class="badge-group">${safetyBadge(eff.safety)}${opBadge(eff.operational)}${regBadge(eff.regulatoryReview)}</div>
       </div>
-      <h3 class="report-title">${escapeHTML(demoText(report.equipment))}</h3>
+      <h3 class="report-title">${escapeHTML(reportDeviceTitle(report))}</h3>
       <div class="report-meta"><span>${escapeHTML(departmentLabel(report.department))}</span><i class="meta-dot"></i><span>${escapeHTML(categoryLabel(report.category))}</span><i class="meta-dot"></i><span class="status-badge ${statusClass(report.status)}">${escapeHTML(statusLabel(report.status))}</span><i class="meta-dot"></i><span>${relativeTime(report.createdAt)}</span></div>
       ${latestReply ? `<div class="reply-preview"><strong>${t("lastReplyFrom", formatDate(latestReply.at))}</strong><p>${escapeHTML(demoText(latestReply.text))}</p></div>` : `<div class="report-meta"><span>${t("awaitingUpdate")}</span></div>`}
     </article>`;
@@ -183,9 +203,67 @@
     </div>`;
   }
 
+  function refreshAssetOptions(form) {
+    const dept = $("#department", form)?.value || "";
+    const query = $("#asset-search", form)?.value || "";
+    const select = $("#asset-select", form);
+    const summary = $("#asset-summary", form);
+    if (!select) return;
+    const prevValue = select.value;
+    const filtered = filterAssets(assets, dept, query);
+    const options = [`<option value="" ${!prevValue ? "selected" : ""} disabled>${t("assetSelectPlaceholder")}</option>`];
+    filtered.forEach((asset) => {
+      const selected = prevValue === asset.assetId ? "selected" : "";
+      options.push(`<option value="${escapeHTML(asset.assetId)}" ${selected}>${escapeHTML(asset.assetId)} — ${escapeHTML(assetDisplayName(asset, getLang()))} (${escapeHTML(asset.model)} · ${escapeHTML(asset.serial)})</option>`);
+    });
+    options.push(`<option value="__manual__" ${prevValue === "__manual__" ? "selected" : ""}>${t("assetNotInRegistry")}</option>`);
+    select.innerHTML = options.join("");
+    if (prevValue && prevValue !== "__manual__" && !filtered.some((a) => a.assetId === prevValue)) {
+      select.value = "";
+    }
+    syncAssetSelection(form, filtered.length);
+    if (summary && !select.value) {
+      summary.textContent = filtered.length ? t("assetDeptFirst") : t("assetNoMatches");
+    }
+  }
+
+  function syncAssetSelection(form) {
+    const select = $("#asset-select", form);
+    const manualWrap = $("#manual-equipment-wrap", form);
+    const numberWrap = $("#manual-number-wrap", form);
+    const equipmentInput = $("#equipment", form);
+    const numberInput = $("#equipment-number", form);
+    const categorySelect = $("#category", form);
+    const departmentSelect = $("#department", form);
+    const summary = $("#asset-summary", form);
+    if (!select) return;
+    const val = select.value;
+    const isManual = val === "__manual__";
+    manualWrap?.classList.toggle("is-hidden", !isManual);
+    numberWrap?.classList.toggle("is-hidden", !isManual);
+    if (equipmentInput) equipmentInput.required = isManual;
+
+    if (!isManual && val) {
+      const asset = getAssetById(assets, val);
+      if (asset) {
+        if (categorySelect) categorySelect.value = asset.category;
+        if (departmentSelect && !departmentSelect.value) departmentSelect.value = asset.department;
+        if (equipmentInput) equipmentInput.value = asset.nameAr;
+        if (numberInput) numberInput.value = asset.assetId;
+        if (summary) summary.textContent = t("assetSummary", asset);
+      }
+    } else if (isManual) {
+      if (summary) summary.textContent = t("assetNotInRegistry");
+    }
+    updateSeverityPreview();
+  }
+
   function bindForm() {
     const form = $("#report-form", app);
     if (!form) return;
+    $("#department", form)?.addEventListener("change", () => refreshAssetOptions(form));
+    $("#asset-search", form)?.addEventListener("input", () => refreshAssetOptions(form));
+    $("#asset-select", form)?.addEventListener("change", () => syncAssetSelection(form));
     form.addEventListener("change", updateSeverityPreview);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -203,6 +281,8 @@
         return;
       }
       const data = new FormData(form);
+      const assetSelection = data.get("assetSelection");
+      const chosenAsset = assetSelection && assetSelection !== "__manual__" ? getAssetById(assets, assetSelection) : null;
       const createdAt = new Date().toISOString();
       const input = {
         category: data.get("category"),
@@ -217,9 +297,9 @@
       const report = {
         id: makeReportId(reports),
         department: data.get("department").trim(),
-        assetId: null,
-        equipment: data.get("equipment").trim(),
-        equipmentNumber: data.get("equipmentNumber").trim(),
+        assetId: chosenAsset ? chosenAsset.assetId : null,
+        equipment: chosenAsset ? chosenAsset.nameAr : data.get("equipment").trim(),
+        equipmentNumber: chosenAsset ? chosenAsset.assetId : data.get("equipmentNumber").trim(),
         category: input.category,
         description: data.get("description").trim(),
         reporter: data.get("reporter").trim(),
@@ -289,6 +369,7 @@
     const eff = effectiveClassification(report, false);
     const auto = eff.auto;
     const ov = report.overrides || {};
+    const asset = getAssetById(assets, report.assetId);
     const statusHistory = (report.statusEvents || []).map((event) => `${escapeHTML(statusLabel(event.status))} · ${formatDate(event.at)}`).join(t("historySeparator"));
     const replies = report.replies || [];
     const idAttr = escapeHTML(report.id);
@@ -303,9 +384,9 @@
           <span class="report-id">${idAttr}</span>
           <div class="badge-group">${safetyBadge(eff.safety)}${opBadge(eff.operational)}${regBadge(eff.regulatoryReview)}<span class="status-badge ${statusClass(report.status)}">${escapeHTML(statusLabel(report.status))}</span></div>
         </div>
-        <div class="engineering-card-title-row"><h3>${escapeHTML(demoText(report.equipment))}</h3><span class="meta-dot"></span><span class="report-meta">${escapeHTML(departmentLabel(report.department))}</span><span class="meta-dot"></span><span class="report-meta">${escapeHTML(t("categoryMeta", categoryLabel(report.category)))}</span></div>
+        <div class="engineering-card-title-row"><h3>${escapeHTML(reportDeviceTitle(report))}</h3><span class="meta-dot"></span><span class="report-meta">${escapeHTML(departmentLabel(report.department))}</span><span class="meta-dot"></span><span class="report-meta">${escapeHTML(t("categoryMeta", categoryLabel(report.category)))}</span></div>
         <p class="engineering-description">${escapeHTML(demoText(report.description))}</p>
-        <div class="engineering-meta"><span>${t("reporterMeta", escapeHTML(demoText(report.reporter)))}</span><span>${t("extensionMeta", escapeHTML(report.extension))}</span><span>${t("deviceNumberMeta", escapeHTML(report.equipmentNumber || t("unspecified")))}</span><span>${formatDate(report.createdAt)} · ${relativeTime(report.createdAt)}</span></div>
+        <div class="engineering-meta"><span>${t("reporterMeta", escapeHTML(demoText(report.reporter)))}</span><span>${t("extensionMeta", escapeHTML(report.extension))}</span><span>${asset ? escapeHTML(t("assetMeta", asset)) : t("deviceNumberMeta", escapeHTML(report.equipmentNumber || t("unspecified")))}</span><span>${formatDate(report.createdAt)} · ${relativeTime(report.createdAt)}</span></div>
         <div class="auto-block">
           <div class="auto-severity"><strong>${t("originalAuto")}:</strong> ${safetyBadge(auto.safety)} ${opBadge(auto.operational)} ${auto.regulatoryReview ? regBadge(true) : ""}</div>
           <div class="auto-reasons">${formatReasons(auto.reasons.safety)} · ${formatReasons(auto.reasons.operational)}${auto.reasons.regulatory.length ? ` · ${formatReasons(auto.reasons.regulatory)}` : ""}</div>

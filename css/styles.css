@@ -72,6 +72,10 @@ h1, h2, h3, p { margin-top: 0; }
 .field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: #5aabad; box-shadow: 0 0 0 3px rgba(22,125,130,.1); background: white; }
 .field textarea { min-height: 88px; resize: vertical; line-height: 1.7; }
 .field .optional-hint { color: #829497; font-size: 10px; font-weight: 400; margin-inline-start: 4px; }
+.is-hidden { display: none !important; }
+.asset-picker-box { padding: 12px 13px; border: 1px solid var(--line); border-radius: 11px; background: #f9fbfa; }
+.asset-picker-controls { display: grid; gap: 8px; }
+.field-hint { margin: 6px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .question-card { padding: 12px 13px; border: 1px solid var(--line); border-radius: 11px; background: #f9fbfa; }
 .question-title { display: flex; justify-content: space-between; gap: 7px; align-items: flex-start; margin-bottom: 10px; }
 .question-title .field-label { margin: 0; line-height: 1.55; }

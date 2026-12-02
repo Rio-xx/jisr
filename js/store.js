@@ -4,6 +4,23 @@
   const Jisr = (window.Jisr = window.Jisr || {});
   const LEGACY_REPORTS_KEY = "jisr.reports.v1";
   const REPORTS_KEY = "jisr.reports.v2";
+  const ASSETS_KEY = "jisr.assets.v1";
+
+  function getAssets() {
+    try {
+      const saved = localStorage.getItem(ASSETS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+      const seeded = Jisr.registry.DEMO_ASSETS.map((item) => ({ ...item }));
+      localStorage.setItem(ASSETS_KEY, JSON.stringify(seeded));
+      return seeded;
+    } catch (error) {
+      console.error(Jisr.t("readFailed"), error);
+      return Jisr.registry.DEMO_ASSETS.map((item) => ({ ...item }));
+    }
+  }
 
   function hoursAgo(hours) {
     return new Date(Date.now() - hours * 3600000).toISOString();
@@ -27,7 +44,7 @@
       {
         id: "JSR-261201",
         department: "العناية المركزة",
-        assetId: null,
+        assetId: "AST-ICU-01",
         equipment: "جهاز تنفس صناعي",
         equipmentNumber: "AST-ICU-01",
         category: "life_support",
@@ -46,7 +63,7 @@
       {
         id: "JSR-261202",
         department: "الطوارئ",
-        assetId: null,
+        assetId: "AST-ER-01",
         equipment: "مضخة حقن وريدي",
         equipmentNumber: "AST-ER-01",
         category: "therapeutic",
@@ -65,7 +82,7 @@
       {
         id: "JSR-261203",
         department: "المختبر",
-        assetId: null,
+        assetId: "AST-LAB-01",
         equipment: "محلل كيمياء حيوية",
         equipmentNumber: "AST-LAB-01",
         category: "lab",
@@ -84,7 +101,7 @@
       {
         id: "JSR-261204",
         department: "عيادة الأسنان",
-        assetId: null,
+        assetId: "AST-DEN-01",
         equipment: "جهاز تنظيف أسنان بالموجات",
         equipmentNumber: "AST-DEN-01",
         category: "other",
@@ -103,7 +120,7 @@
       {
         id: "JSR-261205",
         department: "الأشعة",
-        assetId: null,
+        assetId: "AST-RAD-01",
         equipment: "جهاز أشعة متنقل",
         equipmentNumber: "AST-RAD-01",
         category: "monitoring_diagnostic",
@@ -122,7 +139,7 @@
       {
         id: "JSR-261206",
         department: "عيادة الباطنية",
-        assetId: null,
+        assetId: "AST-MED-01",
         equipment: "جهاز مراقبة العلامات الحيوية",
         equipmentNumber: "AST-MED-01",
         category: "monitoring_diagnostic",
@@ -141,7 +158,7 @@
       {
         id: "JSR-261207",
         department: "غسيل الكلى",
-        assetId: null,
+        assetId: "AST-DIA-01",
         equipment: "جهاز غسيل كلى",
         equipmentNumber: "AST-DIA-01",
         category: "therapeutic",
@@ -160,7 +177,7 @@
       {
         id: "JSR-261208",
         department: "العمليات",
-        assetId: null,
+        assetId: "AST-OR-01",
         equipment: "جهاز تخدير",
         equipmentNumber: "AST-OR-01",
         category: "life_support",
@@ -408,6 +425,8 @@
   Jisr.store = {
     LEGACY_REPORTS_KEY,
     REPORTS_KEY,
+    ASSETS_KEY,
+    getAssets,
     seedReports,
     migrateV1Report,
     getReports,
