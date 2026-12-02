@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jisr | Priority Classification Acceptance Tests</title>
+    <style>
+      :root {
+        --ink: #17343b;
+        --muted: #5f777a;
+        --line: #dce8e6;
+        --paper: #f4f8f7;
+        --surface: #ffffff;
+        --green: #1f6f54;
+        --green-bg: #e7f5ee;
+        --red: #b23737;
+        --red-bg: #ffefec;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 28px 20px 44px;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      }
+      main { max-width: 1120px; margin: 0 auto; }
+      header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+      h1 { margin: 0; font-size: 24px; }
+      p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+      .summary {
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 15px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .summary.pass { color: var(--green); background: var(--green-bg); border-color: #b9e0cc; }
+      .summary.fail { color: var(--red); background: var(--red-bg); border-color: #f0c0b8; }
+      .table-wrap {
+        overflow-x: auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td { padding: 10px 11px; border-bottom: 1px solid #edf2f1; text-align: left; vertical-align: top; }
+      th { background: #f7fbfa; color: #38545a; font-weight: 700; white-space: nowrap; }
+      tr:last-child td { border-bottom: 0; }
+      .badge {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-weight: 700;
+        font-size: 11px;
+      }
+      .badge.pass { color: var(--green); background: var(--green-bg); }
+      .badge.fail { color: var(--red); background: var(--red-bg); }
+      code { font-family: Consolas, "Liberation Mono", monospace; font-size: 11px; }
+      .mismatch { color: var(--red); font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Jisr v1.2.0 — Priority Classification Acceptance Matrix</h1>
+          <p>Standalone test runner for <code>js/priority.js</code> (zero dependencies, works from <code>file://</code>).</p>
+        </div>
+        <div id="summary" class="summary" role="status" aria-live="polite">Running...</div>
+      </header>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Case</th>
+              <th>Inputs</th>
+              <th>Expected (op / safety / review)</th>
+              <th>Actual (op / safety / review)</th>
+              <th>Reason keys</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+    </main>
+
+    <script src="../js/priority.js"></script>
+    <script>
+      (() => {
+        "use strict";
+
+        const CASES = [
+          {
+            id: 1,
+            name: "Ventilator stops during use, backup exists",
+            input: { category: "life_support", careStopped: "yes", replacement: "yes", harm: "no", wrongOutput: "no", hazard: "no" },
+            expected: { operational: "medium", safety: "high", regulatoryReview: true }
+          },
+          {
+            id: 2,
+            name: "Infusion pump wrong doses, still running",
+            input: { category: "therapeutic", careStopped: "no", replacement: "yes", harm: "no", wrongOutput: "yes", hazard: "no" },
+            expected: { operational: "medium", safety: "high", regulatoryReview: true }
+          },
+          {
+            id: 3,
+            name: "Lab analyzer giving wrong results",
+            input: { category: "lab", careStopped: "no", replacement: "no", harm: "no", wrongOutput: "yes", hazard: "no" },
+            expected: { operational: "medium", safety: "high", regulatoryReview: true }
+          },
+          {
+            id: 4,
+            name: "Non-critical device stops, no backup",
+            input: { category: "other", careStopped: "yes", replacement: "no", harm: "no", wrongOutput: "no", hazard: "no" },
+            expected: { operational: "critical", safety: "low", regulatoryReview: false }
+          },
+          {
+            id: 5,
+            name: "Electrical fault, device still works",
+            input: { category: "monitoring_diagnostic", careStopped: "no", replacement: "yes", harm: "no", wrongOutput: "no", hazard: "yes" },
+            expected: { operational: "medium", safety: "high", regulatoryReview: true }
+          },
+          {
+            id: 6,
+            name: "Monitor screen flicker, works, backup exists",
+            input: { category: "monitoring_diagnostic", careStopped: "no", replacement: "yes", harm: "no", wrongOutput: "no", hazard: "no" },
+            expected: { operational: "low", safety: "low", regulatoryReview: false }
+          },
+          {
+            id: 7,
+            name: "Unsure if patient was harmed",
+            input: { category: "therapeutic", careStopped: "no", replacement: "yes", harm: "unsure", wrongOutput: "no", hazard: "no" },
+            expected: { operational: "low", safety: "medium", regulatoryReview: true }
+          },
+          {
+            id: 8,
+            name: "Life-support device, minor fault, no backup",
+            input: { category: "life_support", careStopped: "no", replacement: "no", harm: "no", wrongOutput: "no", hazard: "no" },
+            expected: { operational: "critical", safety: "medium", regulatoryReview: false }
+          }
+        ];
+
+        const body = document.getElementById("results-body");
+        const summary = document.getElementById("summary");
+        const classify = window.Jisr && window.Jisr.priority && window.Jisr.priority.classify;
+
+        if (typeof classify !== "function") {
+          summary.textContent = "ERROR: window.Jisr.priority.classify not loaded";
+          summary.classList.add("fail");
+          return;
+        }
+
+        function esc(value) {
+          return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+        }
+
+        let passed = 0;
+        const rows = CASES.map((tc) => {
+          const actual = classify(tc.input);
+          const opOk = actual.operational === tc.expected.operational;
+          const safOk = actual.safety === tc.expected.safety;
+          const regOk = actual.regulatoryReview === tc.expected.regulatoryReview;
+          const ok = opOk && safOk && regOk;
+          if (ok) passed += 1;
+
+          const inputSummary = Object.entries(tc.input).map(([k, v]) => `${k}=${v}`).join(", ");
+          const expectedText = `${tc.expected.operational} / ${tc.expected.safety} / ${tc.expected.regulatoryReview}`;
+          const actualHtml =
+            `<span class="${opOk ? "" : "mismatch"}">${esc(actual.operational)}</span> / ` +
+            `<span class="${safOk ? "" : "mismatch"}">${esc(actual.safety)}</span> / ` +
+            `<span class="${regOk ? "" : "mismatch"}">${esc(actual.regulatoryReview)}</span>`;
+          const reasonsText = [
+            `op:[${(actual.reasons.operational || []).join(", ")}]`,
+            `safety:[${(actual.reasons.safety || []).join(", ")}]`,
+            `reg:[${(actual.reasons.regulatory || []).join(", ")}]`
+          ].join(" | ");
+
+          return `<tr>
+            <td>${tc.id}</td>
+            <td>${esc(tc.name)}</td>
+            <td><code>${esc(inputSummary)}</code></td>
+            <td><code>${esc(expectedText)}</code></td>
+            <td><code>${actualHtml}</code></td>
+            <td><code>${esc(reasonsText)}</code></td>
+            <td><span class="badge ${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span></td>
+          </tr>`;
+        });
+
+        body.innerHTML = rows.join("");
+        const allPass = passed === CASES.length;
+        summary.textContent = `${passed} / ${CASES.length} ${allPass ? "PASS" : "FAIL"}`;
+        summary.classList.add(allPass ? "pass" : "fail");
+        document.title = `[${passed}/${CASES.length}] Jisr Priority Tests`;
+      })();
+    </script>
+  </body>
+</html>
