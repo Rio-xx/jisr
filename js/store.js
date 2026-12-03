@@ -6,27 +6,32 @@
   const REPORTS_KEY = "jisr.reports.v2";
   const ASSETS_KEY = "jisr.assets.v1";
   const ALERTS_KEY = "jisr.alerts.v1";
+  const WORKFLOWS_KEY = "jisr.workflows.v1";
+  const DEPARTMENTS_KEY = "jisr.departments.v1";
+  const ROLES_KEY = "jisr.roles.v1";
+  const SAVED_VIEWS_KEY = "jisr.savedViews.v1";
+  const READ_NOTIFS_KEY = "jisr.readNotifs.v1";
+  const THEME_KEY = "jisr.theme";
+  const SIDEBAR_KEY = "jisr.sidebar";
   const V1_DEMO_IDS = ["JSR-260401", "JSR-260402", "JSR-260403", "JSR-260404", "JSR-260405", "JSR-260406"];
 
-  function getAssets() {
+  function hoursAgo(hours) {
+    return new Date(Date.now() - hours * 3600000).toISOString();
+  }
+
+  function readJSON(key, fallback) {
     try {
-      const saved = localStorage.getItem(ASSETS_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length) return parsed;
-      }
-      const seeded = Jisr.registry.DEMO_ASSETS.map((item) => ({ ...item }));
-      localStorage.setItem(ASSETS_KEY, JSON.stringify(seeded));
-      return seeded;
-    } catch (error) {
-      console.error(Jisr.t("readFailed"), error);
-      return Jisr.registry.DEMO_ASSETS.map((item) => ({ ...item }));
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      return JSON.parse(raw);
+    } catch {
+      return fallback;
     }
   }
 
-  function saveAlerts(alerts, onError) {
+  function writeJSON(key, value, onError) {
     try {
-      localStorage.setItem(ALERTS_KEY, JSON.stringify(alerts));
+      localStorage.setItem(key, JSON.stringify(value));
       return true;
     } catch (error) {
       if (typeof onError === "function") onError(error);
@@ -35,28 +40,107 @@
     }
   }
 
-  function getAlerts() {
-    try {
-      const saved = localStorage.getItem(ALERTS_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-      const seeded = Jisr.registry.DEMO_ALERTS.map((item) => ({
-        ...item,
-        serials: [...(item.serials || [])],
-        lots: [...(item.lots || [])]
-      }));
-      localStorage.setItem(ALERTS_KEY, JSON.stringify(seeded));
-      return seeded;
-    } catch (error) {
-      console.error(Jisr.t("readFailed"), error);
-      return Jisr.registry.DEMO_ALERTS.map((item) => ({ ...item }));
-    }
+  function getTheme() {
+    try { return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"; } catch { return "light"; }
   }
 
-  function hoursAgo(hours) {
-    return new Date(Date.now() - hours * 3600000).toISOString();
+  function setTheme(theme) {
+    const val = theme === "dark" ? "dark" : "light";
+    try { localStorage.setItem(THEME_KEY, val); } catch { /* ignore */ }
+    return val;
+  }
+
+  function getSidebarCollapsed() {
+    try { return localStorage.getItem(SIDEBAR_KEY) === "collapsed"; } catch { return false; }
+  }
+
+  function setSidebarCollapsed(collapsed) {
+    try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "collapsed" : "expanded"); } catch { /* ignore */ }
+  }
+
+  function getAssets() {
+    const saved = readJSON(ASSETS_KEY, null);
+    if (Array.isArray(saved) && saved.length) return saved;
+    const seeded = Jisr.registry.DEMO_ASSETS.map((item) => ({ ...item }));
+    writeJSON(ASSETS_KEY, seeded);
+    return seeded;
+  }
+
+  function saveAssets(assets, onError) {
+    return writeJSON(ASSETS_KEY, assets, onError);
+  }
+
+  function getAlerts() {
+    const saved = readJSON(ALERTS_KEY, null);
+    if (Array.isArray(saved)) return saved;
+    const seeded = Jisr.registry.DEMO_ALERTS.map((item) => ({
+      ...item,
+      serials: [...(item.serials || [])],
+      lots: [...(item.lots || [])]
+    }));
+    writeJSON(ALERTS_KEY, seeded);
+    return seeded;
+  }
+
+  function saveAlerts(alerts, onError) {
+    return writeJSON(ALERTS_KEY, alerts, onError);
+  }
+
+  function getWorkflows() {
+    const saved = readJSON(WORKFLOWS_KEY, null);
+    if (Array.isArray(saved) && saved.length) return saved;
+    const seeded = Jisr.workflows.clone(Jisr.workflows.DEFAULT_WORKFLOWS);
+    writeJSON(WORKFLOWS_KEY, seeded);
+    return seeded;
+  }
+
+  function saveWorkflows(workflows, onError) {
+    return writeJSON(WORKFLOWS_KEY, workflows, onError);
+  }
+
+  function getDepartments() {
+    const saved = readJSON(DEPARTMENTS_KEY, null);
+    if (Array.isArray(saved) && saved.length) return saved;
+    const seeded = [...Jisr.DEPARTMENTS];
+    writeJSON(DEPARTMENTS_KEY, seeded);
+    return seeded;
+  }
+
+  function saveDepartments(departments, onError) {
+    return writeJSON(DEPARTMENTS_KEY, departments, onError);
+  }
+
+  function getRoles() {
+    const saved = readJSON(ROLES_KEY, null);
+    if (Array.isArray(saved) && saved.length) return saved;
+    const seeded = Jisr.workflows.clone(Jisr.workflows.DEFAULT_ROLES);
+    writeJSON(ROLES_KEY, seeded);
+    return seeded;
+  }
+
+  function saveRoles(roles, onError) {
+    return writeJSON(ROLES_KEY, roles, onError);
+  }
+
+  function getSavedViews() {
+    const saved = readJSON(SAVED_VIEWS_KEY, null);
+    if (Array.isArray(saved) && saved.length) return saved;
+    const seeded = Jisr.workflows.clone(Jisr.workflows.DEFAULT_SAVED_VIEWS);
+    writeJSON(SAVED_VIEWS_KEY, seeded);
+    return seeded;
+  }
+
+  function saveSavedViews(views, onError) {
+    return writeJSON(SAVED_VIEWS_KEY, views, onError);
+  }
+
+  function getReadNotifs() {
+    const saved = readJSON(READ_NOTIFS_KEY, []);
+    return Array.isArray(saved) ? saved : [];
+  }
+
+  function saveReadNotifs(ids) {
+    return writeJSON(READ_NOTIFS_KEY, ids);
   }
 
   function buildStatusEvents(createdAt, ageHours, targetStatus) {
@@ -76,6 +160,7 @@
     const examples = [
       {
         id: "JSR-261201",
+        workflowId: "wf-healthcare-sfda",
         department: "العناية المركزة",
         assetId: "AST-ICU-01",
         equipment: "جهاز تنفس صناعي",
@@ -84,6 +169,8 @@
         description: "توقف جهاز التنفس فجأة أثناء الاستخدام؛ تم تحويل المريض مباشرة إلى جهاز التنفس البديل.",
         reporter: "سارة العتيبي",
         extension: "2418",
+        assignedTeam: "فريق الهندسة الطبية",
+        assignedTo: "م. طارق الحربي",
         careStopped: "yes",
         replacement: "yes",
         harm: "no",
@@ -95,6 +182,7 @@
       },
       {
         id: "JSR-261202",
+        workflowId: "wf-healthcare-sfda",
         department: "الطوارئ",
         assetId: "AST-ER-01",
         equipment: "مضخة حقن وريدي",
@@ -103,6 +191,8 @@
         description: "الجهاز يعمل لكنه يضخ معدل تدفق أعلى من الجرعة المبرمجة، تم إيقافه وتوفير بديل.",
         reporter: "ريم القحطاني",
         extension: "1104",
+        assignedTeam: "فريق الهندسة الطبية",
+        assignedTo: "م. طارق الحربي",
         careStopped: "no",
         replacement: "yes",
         harm: "no",
@@ -114,6 +204,7 @@
       },
       {
         id: "JSR-261203",
+        workflowId: "wf-healthcare-sfda",
         department: "المختبر",
         assetId: "AST-LAB-01",
         equipment: "محلل كيمياء حيوية",
@@ -122,6 +213,8 @@
         description: "يعمل الجهاز لكنه يُخرج نتائج بوتاسيوم غير صحيحة رغم اجتياز فحص الجودة اليومي.",
         reporter: "نورة السالم",
         extension: "1852",
+        assignedTeam: "فريق الهندسة الطبية",
+        assignedTo: "م. سلمان الغامدي",
         careStopped: "no",
         replacement: "no",
         harm: "no",
@@ -133,6 +226,7 @@
       },
       {
         id: "JSR-261204",
+        workflowId: "wf-healthcare-sfda",
         department: "عيادة الأسنان",
         assetId: "AST-DEN-01",
         equipment: "جهاز تنظيف أسنان بالموجات",
@@ -141,6 +235,8 @@
         description: "توقف الجهاز بالكامل عن التشغيل ولا يتوفر بديل في العيادة.",
         reporter: "عبدالله الشمري",
         extension: "4120",
+        assignedTeam: "فريق الهندسة الطبية",
+        assignedTo: "م. طارق الحربي",
         careStopped: "yes",
         replacement: "no",
         harm: "no",
@@ -152,6 +248,7 @@
       },
       {
         id: "JSR-261205",
+        workflowId: "wf-healthcare-sfda",
         department: "الأشعة",
         assetId: "AST-RAD-01",
         equipment: "جهاز أشعة متنقل",
@@ -160,6 +257,8 @@
         description: "تصدر رائحة احتراق كهربائي خفيفة من كابل الطاقة بينما لا يزال الجهاز يعمل.",
         reporter: "خالد الحربي",
         extension: "3361",
+        assignedTeam: "فريق الهندسة الطبية",
+        assignedTo: "م. سلمان الغامدي",
         careStopped: "no",
         replacement: "yes",
         harm: "no",
@@ -171,6 +270,7 @@
       },
       {
         id: "JSR-261206",
+        workflowId: "wf-healthcare-sfda",
         department: "عيادة الباطنية",
         assetId: "AST-MED-01",
         equipment: "جهاز مراقبة العلامات الحيوية",
@@ -179,6 +279,8 @@
         description: "ومض متقطع في الشاشة بينما القراءات طبيعية ويتوفر جهاز بديل.",
         reporter: "لمياء الزهراني",
         extension: "3095",
+        assignedTeam: "فريق الهندسة الطبية",
+        assignedTo: "م. طارق الحربي",
         careStopped: "no",
         replacement: "yes",
         harm: "no",
@@ -190,6 +292,7 @@
       },
       {
         id: "JSR-261207",
+        workflowId: "wf-healthcare-sfda",
         department: "غسيل الكلى",
         assetId: "AST-DIA-01",
         equipment: "جهاز غسيل كلى",
@@ -198,6 +301,8 @@
         description: "توقف مؤقت مع تنبيه موصلية؛ الفريق السريري غير متأكد إن كان المريض قد تأثر بهبوط عابر في الضغط.",
         reporter: "فهد العجمي",
         extension: "2940",
+        assignedTeam: "مكتب اليقظة والتنظيم",
+        assignedTo: "أ. أحمد السبيعي",
         careStopped: "no",
         replacement: "yes",
         harm: "unsure",
@@ -209,6 +314,7 @@
       },
       {
         id: "JSR-261208",
+        workflowId: "wf-healthcare-sfda",
         department: "العمليات",
         assetId: "AST-OR-01",
         equipment: "جهاز تخدير",
@@ -217,6 +323,8 @@
         description: "تأخر بسيط في استجابة شاشة الإعدادات المساعدة دون توقف الرعاية، ولا يوجد جهاز بديل في الغرفة.",
         reporter: "مازن الدوسري",
         extension: "2720",
+        assignedTeam: "فريق الهندسة الطبية",
+        assignedTo: "م. طارق الحربي",
         careStopped: "no",
         replacement: "no",
         harm: "no",
@@ -231,6 +339,8 @@
     return examples.map((item) => {
       const createdAt = hoursAgo(item.age);
       const statusEvents = buildStatusEvents(createdAt, item.age, item.status);
+      const replies = item.reply ? [{ text: item.reply, at: hoursAgo(Math.max(0.2, item.age - 0.6)), author: item.assignedTo }] : [];
+      const updatedAt = replies.length ? replies[replies.length - 1].at : statusEvents[statusEvents.length - 1].at;
       const classification = Jisr.priority.classify({
         category: item.category,
         careStopped: item.careStopped,
@@ -243,6 +353,7 @@
       });
       return {
         id: item.id,
+        workflowId: item.workflowId,
         department: item.department,
         assetId: item.assetId,
         equipment: item.equipment,
@@ -251,6 +362,10 @@
         description: item.description,
         reporter: item.reporter,
         extension: item.extension,
+        assignedTeam: item.assignedTeam,
+        assignedTo: item.assignedTo,
+        attachments: [],
+        customAnswers: {},
         careStopped: item.careStopped,
         replacement: item.replacement,
         harm: item.harm,
@@ -258,16 +373,8 @@
         hazard: item.hazard,
         failedRequiredTest: false,
         classification,
-        overrides: {
-          operational: null,
-          safety: null,
-          regulatoryReview: null
-        },
-        evidence: {
-          ack: false,
-          presentPersons: "",
-          devicePreserved: ""
-        },
+        overrides: { operational: null, safety: null, regulatoryReview: null },
+        evidence: { ack: false, presentPersons: "", devicePreserved: "" },
         liaison: {
           decision: "pending",
           reason: "",
@@ -279,8 +386,9 @@
         },
         status: item.status,
         createdAt,
+        updatedAt,
         statusEvents,
-        replies: item.reply ? [{ text: item.reply, at: hoursAgo(Math.max(0.2, item.age - 0.6)) }] : []
+        replies
       };
     });
   }
@@ -316,8 +424,15 @@
         }
       : null;
 
+    const statusEvents = Array.isArray(oldReport.statusEvents) && oldReport.statusEvents.length
+      ? oldReport.statusEvents
+      : [{ status: oldReport.status || "جديد", at: createdAt }];
+    const replies = Array.isArray(oldReport.replies) ? oldReport.replies : [];
+    const updatedAt = replies.length ? replies[replies.length - 1].at : statusEvents[statusEvents.length - 1].at;
+
     return {
       id: oldReport.id,
+      workflowId: "wf-healthcare-sfda",
       department: fixedDepartment,
       assetId: null,
       equipment: oldReport.equipment || "",
@@ -326,6 +441,10 @@
       description: oldReport.description || "",
       reporter: oldReport.reporter || "",
       extension: oldReport.extension || "",
+      assignedTeam: "فريق الهندسة الطبية",
+      assignedTo: "",
+      attachments: [],
+      customAnswers: {},
       careStopped,
       replacement,
       harm: "no",
@@ -333,16 +452,8 @@
       hazard: "no",
       failedRequiredTest: false,
       classification,
-      overrides: {
-        operational: opOverride,
-        safety: null,
-        regulatoryReview: null
-      },
-      evidence: {
-        ack: false,
-        presentPersons: "",
-        devicePreserved: ""
-      },
+      overrides: { operational: opOverride, safety: null, regulatoryReview: null },
+      evidence: { ack: false, presentPersons: "", devicePreserved: "" },
       liaison: {
         decision: "pending",
         reason: "",
@@ -354,19 +465,31 @@
       },
       status: oldReport.status || "جديد",
       createdAt,
-      statusEvents: Array.isArray(oldReport.statusEvents) && oldReport.statusEvents.length
-        ? oldReport.statusEvents
-        : [{ status: oldReport.status || "جديد", at: createdAt }],
-      replies: Array.isArray(oldReport.replies) ? oldReport.replies : []
+      updatedAt,
+      statusEvents,
+      replies
     };
   }
 
   function normalizeV2Report(report) {
     const createdAt = report.createdAt || new Date().toISOString();
+    const statusEvents = Array.isArray(report.statusEvents) && report.statusEvents.length
+      ? report.statusEvents
+      : [{ status: report.status || "جديد", at: createdAt }];
+    const replies = Array.isArray(report.replies) ? report.replies : [];
+    const latestEventAt = statusEvents[statusEvents.length - 1]?.at || createdAt;
+    const latestReplyAt = replies.length ? replies[replies.length - 1]?.at : "";
+    const computedUpdated = report.updatedAt || (latestReplyAt && latestReplyAt > latestEventAt ? latestReplyAt : latestEventAt);
+
     const normalized = {
       ...report,
+      workflowId: report.workflowId || "wf-healthcare-sfda",
       assetId: report.assetId ?? null,
       category: report.category || "other",
+      assignedTeam: report.assignedTeam || "فريق الهندسة الطبية",
+      assignedTo: report.assignedTo || "",
+      attachments: Array.isArray(report.attachments) ? report.attachments : [],
+      customAnswers: report.customAnswers && typeof report.customAnswers === "object" ? report.customAnswers : {},
       careStopped: report.careStopped === "yes" ? "yes" : "no",
       replacement: report.replacement === "yes" ? "yes" : "no",
       harm: report.harm === "yes" || report.harm === "unsure" ? report.harm : "no",
@@ -392,8 +515,9 @@
         decidedBy: report.liaison?.decidedBy || "",
         decidedAt: report.liaison?.decidedAt || ""
       },
-      statusEvents: Array.isArray(report.statusEvents) ? report.statusEvents : [{ status: report.status || "جديد", at: createdAt }],
-      replies: Array.isArray(report.replies) ? report.replies : []
+      updatedAt: computedUpdated,
+      statusEvents,
+      replies
     };
     normalized.classification = Jisr.priority.classify({
       category: normalized.category,
@@ -409,14 +533,7 @@
   }
 
   function saveReports(reports, onError) {
-    try {
-      localStorage.setItem(REPORTS_KEY, JSON.stringify(reports));
-      return true;
-    } catch (error) {
-      if (typeof onError === "function") onError(error);
-      console.error(error);
-      return false;
-    }
+    return writeJSON(REPORTS_KEY, reports, onError);
   }
 
   function getReports() {
@@ -432,8 +549,6 @@
       if (savedV1) {
         const parsedV1 = JSON.parse(savedV1);
         if (Array.isArray(parsedV1)) {
-          // v1 demo reports are replaced by the v2 demo set so the new demo cases are visible;
-          // reports users wrote themselves are migrated and kept.
           const userReports = parsedV1.filter((report) => !V1_DEMO_IDS.includes(report.id)).map(migrateV1Report);
           const migrated = [...userReports, ...seedReports()];
           saveReports(migrated);
@@ -450,11 +565,12 @@
     }
   }
 
-  // Restores the demo reports, assets and alerts; jisr.reports.v1 is left untouched.
+  // Restores demo data; jisr.reports.v1 is always left untouched as backup.
   function resetDemoData() {
     try {
-      localStorage.removeItem(ASSETS_KEY);
-      localStorage.removeItem(ALERTS_KEY);
+      [ASSETS_KEY, ALERTS_KEY, WORKFLOWS_KEY, DEPARTMENTS_KEY, ROLES_KEY, SAVED_VIEWS_KEY, READ_NOTIFS_KEY].forEach((key) => {
+        localStorage.removeItem(key);
+      });
       return saveReports(seedReports());
     } catch (error) {
       console.error(error);
@@ -475,9 +591,30 @@
     REPORTS_KEY,
     ASSETS_KEY,
     ALERTS_KEY,
+    WORKFLOWS_KEY,
+    DEPARTMENTS_KEY,
+    ROLES_KEY,
+    SAVED_VIEWS_KEY,
+    READ_NOTIFS_KEY,
+    THEME_KEY,
+    getTheme,
+    setTheme,
+    getSidebarCollapsed,
+    setSidebarCollapsed,
     getAssets,
+    saveAssets,
     getAlerts,
     saveAlerts,
+    getWorkflows,
+    saveWorkflows,
+    getDepartments,
+    saveDepartments,
+    getRoles,
+    saveRoles,
+    getSavedViews,
+    saveSavedViews,
+    getReadNotifs,
+    saveReadNotifs,
     seedReports,
     migrateV1Report,
     getReports,
